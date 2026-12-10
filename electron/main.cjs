@@ -316,11 +316,6 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     pastaAtual = await obterPastaDestino();
 
-    await fs
-      .mkdir(pastaAtual, {
-        recursive: true,
-      })
-      .catch(() => {});
 
     configurarDownloads();
     criarJanela();
