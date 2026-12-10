@@ -1,0 +1,50 @@
+name: Gerar instalador PDFStudio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar QPDF
+        run: |
+          winget install --id QPDF.QPDF --exact --silent --accept-package-agreements --accept-source-agreements
+
+      - name: Verificar QPDF
+        shell: pwsh
+        run: |
+          if (!(Test-Path "C:\Program Files\qpdf\bin\qpdf.exe")) {
+            throw "QPDF não encontrado."
+          }
+
+      - name: Gerar instalador
+        run: npm run dist
+
+      - name: Disponibilizar instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFStudio-Windows
+          path: release/*.exe
+
+      - name: Publicar no Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: PDFStudio - Build ${{ github.run_number }}
+          files: release/*.exe
