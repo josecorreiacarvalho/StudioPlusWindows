@@ -14,6 +14,7 @@ import {
   Scissors,
   RotateCw,
   LockKeyhole,
+  ScanText,
   Eye,
   EyeOff,
   FolderOpen,
@@ -31,6 +32,7 @@ import foto from "./assets/foto-jose.png";
 import rubrica from "./assets/rubrica-dark.png";
 import "./App.css";
 import Leitor, { type ArquivoPDF } from "./Leitor";
+import OCR from "./OCR";
 
 import {
   imagensParaPDF,
@@ -136,6 +138,12 @@ const ferramentas = [
     icone: LockKeyhole,
     cor: "#C084FC",
   },
+  {
+    titulo: "OCR de PDF",
+    descricao: "Reconhecer textos em documentos digitalizados",
+    icone: ScanText,
+    cor: "#C4B5FD",
+  },
 ];
 
 function App() {
@@ -145,6 +153,7 @@ function App() {
 
   const [mensagem, setMensagem] = useState("");
   const [leitorAberto, setLeitorAberto] = useState(false);
+  const [ocrAberto, setOcrAberto] = useState(false);
   const [arquivoInicial, setArquivoInicial] = useState<ArquivoPDF | null>(null);
   const [modalTexto, setModalTexto] = useState(false);
   const [texto, setTexto] = useState("");
@@ -160,17 +169,34 @@ function App() {
 
   const [pastaDestino, setPastaDestino] = useState("Downloads/PDFStudio");
 
-  const apiAjustes = (window as Window & { pdfstudio?: {
-    abrirPDFPendente: () => Promise<ArquivoPDF | { erro: string } | null>;
-    aoReceberPDF: (callback: () => void) => () => void;
-    obterPastaDestino: () => Promise<string>;
-    escolherPastaDestino: () => Promise<{ sucesso: boolean; pasta?: string; cancelado?: boolean; erro?: string }>;
-    restaurarPastaPadrao: () => Promise<{ sucesso: boolean; pasta?: string; cancelado?: boolean; erro?: string }>;
-  } }).pdfstudio;
+  const apiAjustes = (
+    window as Window & {
+      pdfstudio?: {
+        abrirPDFPendente: () => Promise<ArquivoPDF | { erro: string } | null>;
+        aoReceberPDF: (callback: () => void) => () => void;
+        obterPastaDestino: () => Promise<string>;
+        escolherPastaDestino: () => Promise<{
+          sucesso: boolean;
+          pasta?: string;
+          cancelado?: boolean;
+          erro?: string;
+        }>;
+        restaurarPastaPadrao: () => Promise<{
+          sucesso: boolean;
+          pasta?: string;
+          cancelado?: boolean;
+          erro?: string;
+        }>;
+      };
+    }
+  ).pdfstudio;
 
   useEffect(() => {
     if (apiAjustes?.obterPastaDestino) {
-      void apiAjustes.obterPastaDestino().then(setPastaDestino).catch(() => {});
+      void apiAjustes
+        .obterPastaDestino()
+        .then(setPastaDestino)
+        .catch(() => {});
     }
   }, [apiAjustes]);
 
@@ -181,26 +207,28 @@ function App() {
     let ativo = true;
     let fila = Promise.resolve();
     function receber() {
-      fila = fila.then(async () => {
-        if (!ativo) return;
-        const resultado = await apiAjustes!.abrirPDFPendente();
-        // A request already started during StrictMode cleanup can still
-        // consume the pending file; apply its result to the mounted App.
-        if (!resultado) return;
-        if ("erro" in resultado) {
-          setLeitorAberto(false);
-          setArquivoInicial(null);
-          setMensagem(resultado.erro);
-          return;
-        }
-        setArquivoInicial(resultado);
-        setLeitorAberto(true);
-      }).catch(() => {
-        if (ativo) {
-          setLeitorAberto(false);
-          setMensagem("Não foi possível receber o PDF do Windows.");
-        }
-      });
+      fila = fila
+        .then(async () => {
+          if (!ativo) return;
+          const resultado = await apiAjustes!.abrirPDFPendente();
+          // A request already started during StrictMode cleanup can still
+          // consume the pending file; apply its result to the mounted App.
+          if (!resultado) return;
+          if ("erro" in resultado) {
+            setLeitorAberto(false);
+            setArquivoInicial(null);
+            setMensagem(resultado.erro);
+            return;
+          }
+          setArquivoInicial(resultado);
+          setLeitorAberto(true);
+        })
+        .catch(() => {
+          if (ativo) {
+            setLeitorAberto(false);
+            setMensagem("Não foi possível receber o PDF do Windows.");
+          }
+        });
     }
     const remover = apiAjustes.aoReceberPDF(receber);
     receber();
@@ -219,11 +247,18 @@ function App() {
         ? await apiAjustes.restaurarPastaPadrao()
         : await apiAjustes.escolherPastaDestino();
       if (resultado.cancelado) return;
-      if (!resultado.sucesso || !resultado.pasta) throw new Error(resultado.erro || "Não foi possível alterar a pasta.");
+      if (!resultado.sucesso || !resultado.pasta)
+        throw new Error(resultado.erro || "Não foi possível alterar a pasta.");
       setPastaDestino(resultado.pasta);
-      setMensagem(restaurar ? "Pasta padrão restaurada!" : "Pasta de destino alterada!");
+      setMensagem(
+        restaurar ? "Pasta padrão restaurada!" : "Pasta de destino alterada!",
+      );
     } catch (erro) {
-      setMensagem(erro instanceof Error ? erro.message : "Não foi possível alterar a pasta.");
+      setMensagem(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível alterar a pasta.",
+      );
     } finally {
       setProcessando(false);
     }
@@ -253,6 +288,11 @@ function App() {
 
   async function abrirFuncao(titulo: string) {
     if (processando) return;
+
+    if (titulo === "OCR de PDF") {
+      setOcrAberto(true);
+      return;
+    }
 
     if (titulo === "Ler PDF") {
       setLeitorAberto(true);
@@ -499,10 +539,16 @@ function App() {
           } else {
             const partes = await dividirPDF(arquivos[0]);
             for (const parte of partes) baixarPDF(parte.dados, parte.nome);
-            setMensagem(`${partes.length} PDF(s) gerado(s). Downloads solicitados.`);
+            setMensagem(
+              `${partes.length} PDF(s) gerado(s). Downloads solicitados.`,
+            );
           }
         } catch (erro) {
-          setMensagem(erro instanceof Error ? erro.message : "Não foi possível processar o PDF.");
+          setMensagem(
+            erro instanceof Error
+              ? erro.message
+              : "Não foi possível processar o PDF.",
+          );
         } finally {
           setProcessando(false);
         }
@@ -541,6 +587,10 @@ function App() {
         }}
       />
     );
+  }
+
+  if (ocrAberto) {
+    return <OCR onVoltar={() => setOcrAberto(false)} />;
   }
 
   return (
@@ -610,7 +660,14 @@ function App() {
         </header>
 
         {tela !== "ajustes" ? (
-          <div className="grade" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 18 }}>
+          <div
+            className="grade"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: 18,
+            }}
+          >
             {itens.map((item) => {
               const Icone = item.icone;
 
@@ -618,7 +675,21 @@ function App() {
                 <button
                   key={item.titulo}
                   className="card-funcao"
-                  style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "flex-start", width: "100%", minHeight: 105, height: 105, flexShrink: 0, padding: 20, gap: 18, textAlign: "left" }}
+                  style={{
+                    gridColumn:
+                      item.titulo === "OCR de PDF" ? "1 / -1" : "auto",
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "flex-start",
+                    width: "100%",
+                    minHeight: 105,
+                    height: 105,
+                    flexShrink: 0,
+                    padding: 20,
+                    gap: 18,
+                    textAlign: "left",
+                  }}
                   disabled={processando}
                   onClick={() => abrirFuncao(item.titulo)}
                 >
@@ -687,89 +758,275 @@ function App() {
 
       {arquivoGirar && (
         <div className="modal-fundo">
-          <div className="modal-card" role="dialog" aria-modal="true" aria-label="Girar páginas">
-            <button className="fechar-modal" aria-label="Fechar" onClick={() => setArquivoGirar(null)}><X size={22} /></button>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Girar páginas"
+          >
+            <button
+              className="fechar-modal"
+              aria-label="Fechar"
+              onClick={() => setArquivoGirar(null)}
+            >
+              <X size={22} />
+            </button>
             <h2>Girar páginas</h2>
             <p>Escolha a rotação de todas as páginas.</p>
             <div style={{ display: "flex", gap: 10 }}>
               {([90, 180, 270] as const).map((valor) => (
-                <button key={valor} className="botao-confirmar" aria-pressed={angulo === valor}
-                  style={{ border: angulo === valor ? "1px solid #67E8F9" : "1px solid transparent" }}
-                  onClick={() => setAngulo(valor)}>{valor}°</button>
+                <button
+                  key={valor}
+                  className="botao-confirmar"
+                  aria-pressed={angulo === valor}
+                  style={{
+                    border:
+                      angulo === valor
+                        ? "1px solid #67E8F9"
+                        : "1px solid transparent",
+                  }}
+                  onClick={() => setAngulo(valor)}
+                >
+                  {valor}°
+                </button>
               ))}
             </div>
-            <button className="botao-confirmar" onClick={async () => {
-              const arquivo = arquivoGirar;
-              setArquivoGirar(null);
-              setProcessando(true);
-              setMensagem("Girando páginas...");
-              try {
-                const dados = await girarPDF(arquivo, angulo);
-                baixarPDF(dados, `${arquivo.name.replace(/\.pdf$/i, "")}-girado.pdf`);
-                setMensagem("Páginas giradas! Download solicitado.");
-              } catch (erro) {
-                setMensagem(erro instanceof Error ? erro.message : "Não foi possível girar o PDF.");
-              } finally {
-                setProcessando(false);
-              }
-            }}>Girar</button>
-            <button className="botao-confirmar" style={{ background: "rgba(255,255,255,0.08)" }} onClick={() => setArquivoGirar(null)}>Cancelar</button>
+            <button
+              className="botao-confirmar"
+              onClick={async () => {
+                const arquivo = arquivoGirar;
+                setArquivoGirar(null);
+                setProcessando(true);
+                setMensagem("Girando páginas...");
+                try {
+                  const dados = await girarPDF(arquivo, angulo);
+                  baixarPDF(
+                    dados,
+                    `${arquivo.name.replace(/\.pdf$/i, "")}-girado.pdf`,
+                  );
+                  setMensagem("Páginas giradas! Download solicitado.");
+                } catch (erro) {
+                  setMensagem(
+                    erro instanceof Error
+                      ? erro.message
+                      : "Não foi possível girar o PDF.",
+                  );
+                } finally {
+                  setProcessando(false);
+                }
+              }}
+            >
+              Girar
+            </button>
+            <button
+              className="botao-confirmar"
+              style={{ background: "rgba(255,255,255,0.08)" }}
+              onClick={() => setArquivoGirar(null)}
+            >
+              Cancelar
+            </button>
           </div>
         </div>
       )}
 
       {arquivoProteger && (
         <div className="modal-fundo">
-          <div className="modal-card" role="dialog" aria-modal="true" aria-label="Proteger PDF">
-            <button className="fechar-modal" aria-label="Fechar" onClick={() => { setArquivoProteger(null); setSenha(""); setConfirmacao(""); }}><X size={22} /></button>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Proteger PDF"
+          >
+            <button
+              className="fechar-modal"
+              aria-label="Fechar"
+              onClick={() => {
+                setArquivoProteger(null);
+                setSenha("");
+                setConfirmacao("");
+              }}
+            >
+              <X size={22} />
+            </button>
             <h2>Proteger PDF</h2>
             <p style={{ overflowWrap: "anywhere" }}>{arquivoProteger.name}</p>
             <p>Crie uma senha para abrir o documento.</p>
-            <form onSubmit={async (evento) => {
-              evento.preventDefault();
-              if (processando || !senha.trim() || senha !== confirmacao) return;
-              if (new TextEncoder().encode(senha).length > 127 || senha.includes("\0")) {
-                setMensagem("A senha deve ter até 127 bytes e não conter caracteres nulos.");
-                return;
-              }
-              const arquivo = arquivoProteger;
-              const senhaAtual = senha;
-              setArquivoProteger(null);
-              setSenha("");
-              setConfirmacao("");
-              setProcessando(true);
-              setMensagem("Protegendo PDF...");
-              try {
-                const api = (window as Window & { pdfstudio?: { protegerPDF: (dados: Uint8Array, nome: string, senha: string) => Promise<{ sucesso: boolean; cancelado?: boolean; erro?: string; caminho?: string }> } }).pdfstudio;
-                if (!api) throw new Error("Abra o aplicativo pelo Electron.");
-                const resultado = await api.protegerPDF(new Uint8Array(await arquivo.arrayBuffer()), arquivo.name, senhaAtual);
-                setMensagem(resultado.cancelado ? "" : resultado.sucesso ? "PDF protegido e salvo com sucesso!" : resultado.erro || "Não foi possível proteger o PDF.");
-              } catch (erro) {
-                setMensagem(erro instanceof Error ? erro.message : "Não foi possível proteger o PDF.");
-              } finally {
-                setProcessando(false);
-              }
-            }}>
-              <label style={{ display: "block", marginTop: 16, fontSize: 13 }}>Senha
-                <div style={{ position: "relative" }}
-                >
-                  <input autoFocus type={mostrarSenha ? "text" : "password"} autoComplete="new-password" value={senha} onChange={e => setSenha(e.target.value)} required style={{ display: "block", width: "100%", padding: "12px 46px 12px 12px", marginTop: 6, borderRadius: 12, border: "1px solid #557584", background: "#102a36", color: "white", fontFamily: "inherit" }} />
-                  <button type="button" aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"} aria-pressed={mostrarSenha} onClick={() => setMostrarSenha(valor => !valor)} style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", display: "flex", alignItems: "center", justifyContent: "center", padding: 5, border: "none", background: "transparent", color: "#b7ced9" }}>
+            <form
+              onSubmit={async (evento) => {
+                evento.preventDefault();
+                if (processando || !senha.trim() || senha !== confirmacao)
+                  return;
+                if (
+                  new TextEncoder().encode(senha).length > 127 ||
+                  senha.includes("\0")
+                ) {
+                  setMensagem(
+                    "A senha deve ter até 127 bytes e não conter caracteres nulos.",
+                  );
+                  return;
+                }
+                const arquivo = arquivoProteger;
+                const senhaAtual = senha;
+                setArquivoProteger(null);
+                setSenha("");
+                setConfirmacao("");
+                setProcessando(true);
+                setMensagem("Protegendo PDF...");
+                try {
+                  const api = (
+                    window as Window & {
+                      pdfstudio?: {
+                        protegerPDF: (
+                          dados: Uint8Array,
+                          nome: string,
+                          senha: string,
+                        ) => Promise<{
+                          sucesso: boolean;
+                          cancelado?: boolean;
+                          erro?: string;
+                          caminho?: string;
+                        }>;
+                      };
+                    }
+                  ).pdfstudio;
+                  if (!api) throw new Error("Abra o aplicativo pelo Electron.");
+                  const resultado = await api.protegerPDF(
+                    new Uint8Array(await arquivo.arrayBuffer()),
+                    arquivo.name,
+                    senhaAtual,
+                  );
+                  setMensagem(
+                    resultado.cancelado
+                      ? ""
+                      : resultado.sucesso
+                        ? "PDF protegido e salvo com sucesso!"
+                        : resultado.erro || "Não foi possível proteger o PDF.",
+                  );
+                } catch (erro) {
+                  setMensagem(
+                    erro instanceof Error
+                      ? erro.message
+                      : "Não foi possível proteger o PDF.",
+                  );
+                } finally {
+                  setProcessando(false);
+                }
+              }}
+            >
+              <label style={{ display: "block", marginTop: 16, fontSize: 13 }}>
+                Senha
+                <div style={{ position: "relative" }}>
+                  <input
+                    autoFocus
+                    type={mostrarSenha ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={senha}
+                    onChange={(e) => setSenha(e.target.value)}
+                    required
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      padding: "12px 46px 12px 12px",
+                      marginTop: 6,
+                      borderRadius: 12,
+                      border: "1px solid #557584",
+                      background: "#102a36",
+                      color: "white",
+                      fontFamily: "inherit",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      mostrarSenha ? "Ocultar senha" : "Mostrar senha"
+                    }
+                    aria-pressed={mostrarSenha}
+                    onClick={() => setMostrarSenha((valor) => !valor)}
+                    style={{
+                      position: "absolute",
+                      right: 10,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 5,
+                      border: "none",
+                      background: "transparent",
+                      color: "#b7ced9",
+                    }}
+                  >
                     {mostrarSenha ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
                 </div>
               </label>
-              <label style={{ display: "block", marginTop: 12, fontSize: 13 }}>Confirmar senha
-                <div style={{ position: "relative" }}
-                >
-                  <input type={mostrarConfirmacao ? "text" : "password"} autoComplete="new-password" value={confirmacao} onChange={e => setConfirmacao(e.target.value)} required style={{ display: "block", width: "100%", padding: "12px 46px 12px 12px", marginTop: 6, borderRadius: 12, border: "1px solid #557584", background: "#102a36", color: "white", fontFamily: "inherit" }} />
-                  <button type="button" aria-label={mostrarConfirmacao ? "Ocultar confirmação" : "Mostrar confirmação"} aria-pressed={mostrarConfirmacao} onClick={() => setMostrarConfirmacao(valor => !valor)} style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", display: "flex", alignItems: "center", justifyContent: "center", padding: 5, border: "none", background: "transparent", color: "#b7ced9" }}>
-                    {mostrarConfirmacao ? <EyeOff size={20} /> : <Eye size={20} />}
+              <label style={{ display: "block", marginTop: 12, fontSize: 13 }}>
+                Confirmar senha
+                <div style={{ position: "relative" }}>
+                  <input
+                    type={mostrarConfirmacao ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={confirmacao}
+                    onChange={(e) => setConfirmacao(e.target.value)}
+                    required
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      padding: "12px 46px 12px 12px",
+                      marginTop: 6,
+                      borderRadius: 12,
+                      border: "1px solid #557584",
+                      background: "#102a36",
+                      color: "white",
+                      fontFamily: "inherit",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      mostrarConfirmacao
+                        ? "Ocultar confirmação"
+                        : "Mostrar confirmação"
+                    }
+                    aria-pressed={mostrarConfirmacao}
+                    onClick={() => setMostrarConfirmacao((valor) => !valor)}
+                    style={{
+                      position: "absolute",
+                      right: 10,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 5,
+                      border: "none",
+                      background: "transparent",
+                      color: "#b7ced9",
+                    }}
+                  >
+                    {mostrarConfirmacao ? (
+                      <EyeOff size={20} />
+                    ) : (
+                      <Eye size={20} />
+                    )}
                   </button>
                 </div>
               </label>
-              {confirmacao && senha !== confirmacao && <p style={{ color: "#fca5a5", marginTop: 8 }}>As senhas não coincidem.</p>}
-              <button type="submit" className="botao-confirmar" disabled={!senha.trim() || senha !== confirmacao || processando} style={{ opacity: senha.trim() && senha === confirmacao ? 1 : 0.4 }}>Proteger PDF</button>
+              {confirmacao && senha !== confirmacao && (
+                <p style={{ color: "#fca5a5", marginTop: 8 }}>
+                  As senhas não coincidem.
+                </p>
+              )}
+              <button
+                type="submit"
+                className="botao-confirmar"
+                disabled={!senha.trim() || senha !== confirmacao || processando}
+                style={{
+                  opacity: senha.trim() && senha === confirmacao ? 1 : 0.4,
+                }}
+              >
+                Proteger PDF
+              </button>
             </form>
           </div>
         </div>

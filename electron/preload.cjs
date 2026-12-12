@@ -28,4 +28,12 @@ contextBridge.exposeInMainWorld('pdfstudio', {
       )
     }
   },
+
+  // OCR - Reconhecimento de texto
+
+  obterIdiomasOCR: () =>
+    ipcRenderer.invoke('ocr:idiomas'),
+
+  reconhecerOCR: (dados, idioma) =>
+    ipcRenderer.invoke('ocr:reconhecer', dados, idioma),
 })

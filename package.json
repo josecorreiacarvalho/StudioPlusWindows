@@ -60,6 +60,13 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "C:/Program Files/Tesseract-OCR",
+        "to": "tesseract",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "win": {

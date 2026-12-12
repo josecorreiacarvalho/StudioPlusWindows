@@ -295,6 +295,148 @@ ipcMain.handle("pdf:proteger", async (evento, dados, nome, senha) => {
   }
 });
 
+// ======================================================
+// OCR - Reconhecimento de texto
+// ======================================================
+
+function obterTesseract() {
+  const pasta = app.isPackaged
+    ? path.join(process.resourcesPath, "tesseract")
+    : "C:\\Program Files\\Tesseract-OCR";
+
+  return {
+    executavel: path.join(pasta, "tesseract.exe"),
+    tessdata: path.join(pasta, "tessdata"),
+  };
+}
+
+ipcMain.handle("ocr:idiomas", async (evento) => {
+  if (evento.sender !== janelaPrincipal?.webContents) {
+    return {
+      sucesso: false,
+      erro: "Acesso inválido.",
+    };
+  }
+
+  try {
+    const { executavel, tessdata } = obterTesseract();
+
+    const { stdout } = await executar(
+      executavel,
+      ["--tessdata-dir", tessdata, "--list-langs"],
+      {
+        windowsHide: true,
+        timeout: 15000,
+        encoding: "utf8",
+      },
+    );
+
+    const idiomas = stdout
+      .split(/\r?\n/)
+      .map((linha) => linha.trim())
+      .filter((linha) => ["por", "eng"].includes(linha));
+
+    return {
+      sucesso: true,
+      idiomas,
+    };
+  } catch {
+    return {
+      sucesso: false,
+      erro: "Não foi possível localizar o Tesseract OCR.",
+    };
+  }
+});
+
+ipcMain.handle("ocr:reconhecer", async (evento, dados, idioma) => {
+  let pastaTemporaria;
+
+  try {
+    if (
+      evento.sender !== janelaPrincipal?.webContents ||
+      !(dados instanceof Uint8Array) ||
+      !dados.length ||
+      dados.length > 50 * 1024 * 1024 ||
+      !["por", "eng", "por+eng"].includes(idioma)
+    ) {
+      throw new Error("Dados ou idioma inválidos.");
+    }
+
+    const { executavel, tessdata } = obterTesseract();
+
+    pastaTemporaria = await fs.mkdtemp(
+      path.join(os.tmpdir(), "pdfstudio-ocr-"),
+    );
+
+    const entrada = path.join(
+      pastaTemporaria,
+      "pagina.png",
+    );
+
+    const saida = path.join(
+      pastaTemporaria,
+      "resultado",
+    );
+
+    await fs.writeFile(entrada, dados);
+
+    await executar(
+      executavel,
+      [
+        entrada,
+        saida,
+        "--tessdata-dir",
+        tessdata,
+        "-l",
+        idioma,
+        "--dpi",
+        "300",
+        "--psm",
+        "3",
+        "txt",
+        "pdf",
+      ],
+      {
+        windowsHide: true,
+        timeout: 180000,
+        maxBuffer: 10 * 1024 * 1024,
+        encoding: "utf8",
+      },
+    );
+
+    const texto = await fs.readFile(
+      `${saida}.txt`,
+      "utf8",
+    );
+
+    const pdf = await fs.readFile(
+      `${saida}.pdf`,
+    );
+
+    return {
+      sucesso: true,
+      texto,
+      pdf: new Uint8Array(pdf),
+    };
+  } catch (erro) {
+    console.error("Erro no OCR:", erro);
+
+    return {
+      sucesso: false,
+      erro: "Não foi possível reconhecer o texto desta página.",
+    };
+  } finally {
+    if (pastaTemporaria) {
+      await fs
+        .rm(pastaTemporaria, {
+          recursive: true,
+          force: true,
+        })
+        .catch(() => {});
+    }
+  }
+});
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

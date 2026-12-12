@@ -33,6 +33,54 @@ jobs:
             throw "QPDF não encontrado."
           }
 
+      - name: Instalar Tesseract OCR
+        shell: pwsh
+        run: |
+          winget install --id UB-Mannheim.TesseractOCR --exact --silent --accept-package-agreements --accept-source-agreements
+
+      - name: Configurar idiomas do OCR
+        shell: pwsh
+        run: |
+          $pasta = "C:\Program Files\Tesseract-OCR\tessdata"
+
+          if (!(Test-Path "C:\Program Files\Tesseract-OCR\tesseract.exe")) {
+            throw "Tesseract OCR não encontrado."
+          }
+
+          New-Item -ItemType Directory -Force -Path $pasta | Out-Null
+
+          Invoke-WebRequest `
+            -Uri "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/por.traineddata" `
+            -OutFile "$pasta\por.traineddata"
+
+          Invoke-WebRequest `
+            -Uri "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata" `
+            -OutFile "$pasta\eng.traineddata"
+
+      - name: Verificar Tesseract OCR
+        shell: pwsh
+        run: |
+          $tesseract = "C:\Program Files\Tesseract-OCR\tesseract.exe"
+          $pasta = "C:\Program Files\Tesseract-OCR\tessdata"
+
+          & $tesseract --version
+
+          $idiomas = & $tesseract --tessdata-dir $pasta --list-langs
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Falha na verificação do Tesseract."
+          }
+
+          $idiomas
+
+          if ($idiomas -notcontains "por") {
+            throw "Idioma português não encontrado."
+          }
+
+          if ($idiomas -notcontains "eng") {
+            throw "Idioma inglês não encontrado."
+          }
+
       - name: Gerar instalador
         run: npm run dist -- --publish never
 
