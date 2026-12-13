@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -7,153 +7,143 @@ import {
   ZoomOut,
   Maximize,
   FolderOpen,
-} from 'lucide-react'
+} from "lucide-react";
 
-import * as pdfjs from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import * as pdfjs from "pdfjs-dist";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export type ArquivoPDF = {
-  nome: string
-  dados: Uint8Array
-}
+  nome: string;
+  dados: Uint8Array;
+};
 
 type Props = {
-  onVoltar: () => void
-  arquivoInicial?: ArquivoPDF | null
-}
+  onVoltar: () => void;
+  arquivoInicial?: ArquivoPDF | null;
+};
 
 type PaginaProps = {
-  documento: pdfjs.PDFDocumentProxy
-  numero: number
-  largura: number
-  zoom: number
-  ajustar: boolean
-}
+  documento: pdfjs.PDFDocumentProxy;
+  numero: number;
+  largura: number;
+  zoom: number;
+  ajustar: boolean;
+};
 
-function PaginaPDF({
-  documento,
-  numero,
-  largura,
-  zoom,
-  ajustar,
-}: PaginaProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const paginaRef = useRef<HTMLDivElement>(null)
+function PaginaPDF({ documento, numero, largura, zoom, ajustar }: PaginaProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const paginaRef = useRef<HTMLDivElement>(null);
 
-  const [visivel, setVisivel] = useState(false)
-  const [erro, setErro] = useState(false)
+  const [visivel, setVisivel] = useState(false);
+  const [erro, setErro] = useState(false);
   const [dimensoes, setDimensoes] = useState({
     width: 595,
     height: 842,
-  })
+  });
 
   useEffect(() => {
-    let cancelado = false
+    let cancelado = false;
 
-    documento.getPage(numero).then((folha) => {
-      if (cancelado) return
+    documento
+      .getPage(numero)
+      .then((folha) => {
+        if (cancelado) return;
 
-      const viewport = folha.getViewport({ scale: 1 })
+        const viewport = folha.getViewport({ scale: 1 });
 
-      setDimensoes({
-        width: viewport.width,
-        height: viewport.height,
+        setDimensoes({
+          width: viewport.width,
+          height: viewport.height,
+        });
       })
-    }).catch(() => {
-      if (!cancelado) setErro(true)
-    })
+      .catch(() => {
+        if (!cancelado) setErro(true);
+      });
 
     return () => {
-      cancelado = true
-    }
-  }, [documento, numero])
+      cancelado = true;
+    };
+  }, [documento, numero]);
 
   useEffect(() => {
-    const elemento = paginaRef.current
+    const elemento = paginaRef.current;
 
-    if (!elemento) return
+    if (!elemento) return;
 
     const observer = new IntersectionObserver(
       ([entrada]) => {
-        setVisivel(entrada.isIntersecting)
+        setVisivel(entrada.isIntersecting);
       },
       {
-        rootMargin: '1000px 0px',
+        rootMargin: "1000px 0px",
       },
-    )
+    );
 
-    observer.observe(elemento)
+    observer.observe(elemento);
 
-    return () => observer.disconnect()
-  }, [])
+    return () => observer.disconnect();
+  }, []);
 
   const escala = ajustar
     ? Math.max(0.1, (largura - 64) / dimensoes.width)
-    : zoom
+    : zoom;
 
-  const larguraPagina = dimensoes.width * escala
-  const alturaPagina = dimensoes.height * escala
+  const larguraPagina = dimensoes.width * escala;
+  const alturaPagina = dimensoes.height * escala;
 
   useEffect(() => {
-    if (!visivel) return
+    if (!visivel) return;
 
-    let cancelado = false
-    let tarefa: pdfjs.RenderTask | undefined
+    let cancelado = false;
+    let tarefa: pdfjs.RenderTask | undefined;
 
     async function renderizar() {
       try {
-        const folha = await documento.getPage(numero)
-        const canvas = canvasRef.current
+        const folha = await documento.getPage(numero);
+        const canvas = canvasRef.current;
 
-        if (cancelado || !canvas) return
+        if (cancelado || !canvas) return;
 
         const viewport = folha.getViewport({
           scale: escala,
-        })
+        });
 
-        const proporcao = window.devicePixelRatio || 1
+        const proporcao = window.devicePixelRatio || 1;
 
-        canvas.width = Math.floor(
-          viewport.width * proporcao
-        )
+        canvas.width = Math.floor(viewport.width * proporcao);
 
-        canvas.height = Math.floor(
-          viewport.height * proporcao
-        )
+        canvas.height = Math.floor(viewport.height * proporcao);
 
-        canvas.style.width = `${viewport.width}px`
-        canvas.style.height = `${viewport.height}px`
+        canvas.style.width = `${viewport.width}px`;
+        canvas.style.height = `${viewport.height}px`;
 
         tarefa = folha.render({
           canvas,
           viewport,
           transform:
-            proporcao !== 1
-              ? [proporcao, 0, 0, proporcao, 0, 0]
-              : undefined,
-        })
+            proporcao !== 1 ? [proporcao, 0, 0, proporcao, 0, 0] : undefined,
+        });
 
-        await tarefa.promise
+        await tarefa.promise;
       } catch (e) {
         if (
           !cancelado &&
-          !(e instanceof Error &&
-            e.name === 'RenderingCancelledException')
+          !(e instanceof Error && e.name === "RenderingCancelledException")
         ) {
-          setErro(true)
+          setErro(true);
         }
       }
     }
 
-    void renderizar()
+    void renderizar();
 
     return () => {
-      cancelado = true
-      tarefa?.cancel()
-    }
-  }, [documento, numero, escala, visivel])
+      cancelado = true;
+      tarefa?.cancel();
+    };
+  }, [documento, numero, escala, visivel]);
 
   return (
     <div
@@ -163,232 +153,209 @@ function PaginaPDF({
         width: larguraPagina,
         height: alturaPagina,
         flexShrink: 0,
-        background: '#FFFFFF',
-        boxShadow: '0 4px 18px rgba(0,0,0,0.25)',
-        position: 'relative',
-        overflow: 'hidden',
+        background: "#FFFFFF",
+        boxShadow: "0 4px 18px rgba(0,0,0,0.25)",
+        position: "relative",
+        overflow: "hidden",
       }}
     >
       {visivel && !erro && (
-        <canvas
-          ref={canvasRef}
-          style={{ display: 'block' }}
-        />
+        <canvas ref={canvasRef} style={{ display: "block" }} />
       )}
 
       {erro && (
-        <p style={{
-          color: '#DC2626',
-          padding: 20,
-          textAlign: 'center',
-        }}>
+        <p
+          style={{
+            color: "#DC2626",
+            padding: 20,
+            textAlign: "center",
+          }}
+        >
           Não foi possível visualizar esta página.
         </p>
       )}
     </div>
-  )
+  );
 }
 
-export default function Leitor({
-  onVoltar,
-  arquivoInicial,
-}: Props) {
-  const [documento, setDocumento] =
-    useState<pdfjs.PDFDocumentProxy | null>(null)
+export default function Leitor({ onVoltar, arquivoInicial }: Props) {
+  const [documento, setDocumento] = useState<pdfjs.PDFDocumentProxy | null>(
+    null,
+  );
 
-  const [nome, setNome] = useState('')
-  const [pagina, setPagina] = useState(1)
-  const [zoom, setZoom] = useState(1)
-  const [ajustar, setAjustar] = useState(true)
-  const [carregando, setCarregando] = useState(false)
-  const [erro, setErro] = useState('')
-  const [largura, setLargura] = useState(800)
+  const [nome, setNome] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [ajustar, setAjustar] = useState(true);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [largura, setLargura] = useState(800);
 
-  const arquivoRef = useRef<HTMLInputElement>(null)
-  const areaRef = useRef<HTMLDivElement>(null)
-  const aberturaRef = useRef(0)
+  const arquivoRef = useRef<HTMLInputElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const aberturaRef = useRef(0);
 
-  const tarefaRef = useRef<
-    ReturnType<typeof pdfjs.getDocument> | null
-  >(null)
+  const tarefaRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
 
   const abrirDocumento = useCallback(
     async (dados: Uint8Array, nomeArquivo: string) => {
-      const abertura = ++aberturaRef.current
+      const abertura = ++aberturaRef.current;
 
-      setCarregando(true)
-      setErro('')
-      setDocumento(null)
-      setNome(nomeArquivo)
+      setCarregando(true);
+      setErro("");
+      setDocumento(null);
+      setNome(nomeArquivo);
 
-      const anterior = tarefaRef.current
-      tarefaRef.current = null
+      const anterior = tarefaRef.current;
+      tarefaRef.current = null;
 
       if (anterior) {
-        void anterior.destroy().catch(() => {})
+        void anterior.destroy().catch(() => {});
       }
 
       try {
         const tarefa = pdfjs.getDocument({
           data: new Uint8Array(dados),
-        })
+        });
 
-        tarefaRef.current = tarefa
+        tarefaRef.current = tarefa;
 
-        const pdf = await tarefa.promise
+        const pdf = await tarefa.promise;
 
         if (abertura !== aberturaRef.current) {
-          void tarefa.destroy().catch(() => {})
-          return
+          void tarefa.destroy().catch(() => {});
+          return;
         }
 
-        setDocumento(pdf)
-        setPagina(1)
-        setZoom(1)
-        setAjustar(true)
+        setDocumento(pdf);
+        setPagina(1);
+        setZoom(1);
+        setAjustar(true);
 
         areaRef.current?.scrollTo({
           top: 0,
           left: 0,
-        })
+        });
       } catch {
         if (abertura === aberturaRef.current) {
-          setErro(
-            'Não foi possível abrir este documento PDF.'
-          )
+          setErro("Não foi possível abrir este documento PDF.");
         }
       } finally {
         if (abertura === aberturaRef.current) {
-          setCarregando(false)
+          setCarregando(false);
         }
       }
     },
     [],
-  )
+  );
 
   async function abrirPDF(arquivo: File) {
     try {
-      const dados = new Uint8Array(
-        await arquivo.arrayBuffer()
-      )
+      const dados = new Uint8Array(await arquivo.arrayBuffer());
 
-      await abrirDocumento(dados, arquivo.name)
+      await abrirDocumento(dados, arquivo.name);
     } catch {
-      setErro('Não foi possível ler este arquivo PDF.')
+      setErro("Não foi possível ler este arquivo PDF.");
     }
   }
 
   useEffect(() => {
     if (arquivoInicial) {
-      void abrirDocumento(
-        arquivoInicial.dados,
-        arquivoInicial.nome,
-      )
+      void abrirDocumento(arquivoInicial.dados, arquivoInicial.nome);
     }
-  }, [arquivoInicial, abrirDocumento])
+  }, [arquivoInicial, abrirDocumento]);
 
   useEffect(() => {
     return () => {
-      aberturaRef.current += 1
+      aberturaRef.current += 1;
 
-      const tarefa = tarefaRef.current
-      tarefaRef.current = null
+      const tarefa = tarefaRef.current;
+      tarefaRef.current = null;
 
       if (tarefa) {
-        void tarefa.destroy().catch(() => {})
+        void tarefa.destroy().catch(() => {});
       }
-    }
-  }, [])
+    };
+  }, []);
 
   useEffect(() => {
-    const area = areaRef.current
+    const area = areaRef.current;
 
-    if (!area) return
+    if (!area) return;
 
     const observer = new ResizeObserver(() => {
-      setLargura(area.clientWidth)
-    })
+      setLargura(area.clientWidth);
+    });
 
-    observer.observe(area)
+    observer.observe(area);
 
-    return () => observer.disconnect()
-  }, [])
+    return () => observer.disconnect();
+  }, []);
 
   function atualizarPagina() {
-    const area = areaRef.current
+    const area = areaRef.current;
 
-    if (!area) return
+    if (!area) return;
 
-    const limite = area.getBoundingClientRect().top
-      + area.clientHeight / 2
+    const limite = area.getBoundingClientRect().top + area.clientHeight / 2;
 
-    const paginas = area.querySelectorAll<HTMLElement>(
-      '[data-pagina]'
-    )
+    const paginas = area.querySelectorAll<HTMLElement>("[data-pagina]");
 
-    let atual = 1
+    let atual = 1;
 
     for (const elemento of paginas) {
       if (elemento.getBoundingClientRect().top <= limite) {
-        atual = Number(elemento.dataset.pagina)
+        atual = Number(elemento.dataset.pagina);
       } else {
-        break
+        break;
       }
     }
 
     if (
-      area.scrollTop + area.clientHeight >=
-      area.scrollHeight - 5 &&
+      area.scrollTop + area.clientHeight >= area.scrollHeight - 5 &&
       area.scrollHeight > area.clientHeight
     ) {
-      atual = documento?.numPages || atual
+      atual = documento?.numPages || atual;
     }
 
-    setPagina(atual)
+    setPagina(atual);
   }
 
   function irParaPagina(numero: number) {
-    const area = areaRef.current
+    const area = areaRef.current;
 
-    if (!area || !documento) return
+    if (!area || !documento) return;
 
-    const destino = Math.max(
-      1,
-      Math.min(documento.numPages, numero)
-    )
+    const destino = Math.max(1, Math.min(documento.numPages, numero));
 
     const elemento = area.querySelector<HTMLElement>(
-      `[data-pagina="${destino}"]`
-    )
+      `[data-pagina="${destino}"]`,
+    );
 
-    if (!elemento) return
+    if (!elemento) return;
 
     area.scrollTo({
       top:
         area.scrollTop +
         elemento.getBoundingClientRect().top -
-        area.getBoundingClientRect().top - 20,
-      behavior: 'smooth',
-    })
+        area.getBoundingClientRect().top -
+        20,
+      behavior: "smooth",
+    });
   }
 
   function alterarZoom(valor: number) {
     const elemento = areaRef.current?.querySelector<HTMLElement>(
-      `[data-pagina="${pagina}"]`
-    )
+      `[data-pagina="${pagina}"]`,
+    );
 
-    const larguraOriginal =
-      elemento?.offsetWidth || largura - 64
+    const larguraOriginal = elemento?.offsetWidth || largura - 64;
 
-    const zoomAtual = ajustar
-      ? larguraOriginal / 595
-      : zoom
+    const zoomAtual = ajustar ? larguraOriginal / 595 : zoom;
 
-    setAjustar(false)
+    setAjustar(false);
 
-    setZoom(
-      Math.max(0.25, Math.min(4, zoomAtual + valor))
-    )
+    setZoom(Math.max(0.25, Math.min(4, zoomAtual + valor)));
   }
 
   return (
@@ -400,13 +367,10 @@ export default function Leitor({
 
         <div className="leitor-nome">
           <h2>Leitor de PDF</h2>
-          <p>{nome || 'Nenhum documento aberto'}</p>
+          <p>{nome || "Nenhum documento aberto"}</p>
         </div>
 
-        <button
-          onClick={() => arquivoRef.current?.click()}
-          title="Abrir PDF"
-        >
+        <button onClick={() => arquivoRef.current?.click()} title="Abrir PDF">
           <FolderOpen size={22} />
           Abrir PDF
         </button>
@@ -417,13 +381,13 @@ export default function Leitor({
           accept=".pdf,application/pdf"
           hidden
           onChange={(evento) => {
-            const arquivo = evento.target.files?.[0]
+            const arquivo = evento.target.files?.[0];
 
             if (arquivo) {
-              void abrirPDF(arquivo)
+              void abrirPDF(arquivo);
             }
 
-            evento.target.value = ''
+            evento.target.value = "";
           }}
         />
       </header>
@@ -452,30 +416,17 @@ export default function Leitor({
 
           <div className="leitor-separador" />
 
-          <button
-            title="Diminuir zoom"
-            onClick={() => alterarZoom(-0.25)}
-          >
+          <button title="Diminuir zoom" onClick={() => alterarZoom(-0.25)}>
             <ZoomOut size={22} />
           </button>
 
-          <span>
-            {ajustar
-              ? 'Ajustado'
-              : `${Math.round(zoom * 100)}%`}
-          </span>
+          <span>{ajustar ? "Ajustado" : `${Math.round(zoom * 100)}%`}</span>
 
-          <button
-            title="Aumentar zoom"
-            onClick={() => alterarZoom(0.25)}
-          >
+          <button title="Aumentar zoom" onClick={() => alterarZoom(0.25)}>
             <ZoomIn size={22} />
           </button>
 
-          <button
-            title="Ajustar à largura"
-            onClick={() => setAjustar(true)}
-          >
+          <button title="Ajustar à largura" onClick={() => setAjustar(true)}>
             <Maximize size={20} />
           </button>
         </div>
@@ -486,10 +437,10 @@ export default function Leitor({
         ref={areaRef}
         onScroll={atualizarPagina}
         style={{
-          display: 'block',
+          display: "block",
           flex: 1,
           minHeight: 0,
-          overflow: 'auto',
+          overflow: "auto",
           padding: 0,
         }}
       >
@@ -499,11 +450,7 @@ export default function Leitor({
           </div>
         )}
 
-        {erro && (
-          <div className="leitor-erro">
-            {erro}
-          </div>
-        )}
+        {erro && <div className="leitor-erro">{erro}</div>}
 
         {!documento && !carregando && (
           <div className="leitor-vazio">
@@ -513,9 +460,7 @@ export default function Leitor({
 
             <p>Selecione um arquivo do seu computador.</p>
 
-            <button
-              onClick={() => arquivoRef.current?.click()}
-            >
+            <button onClick={() => arquivoRef.current?.click()}>
               Selecionar PDF
             </button>
           </div>
@@ -524,32 +469,29 @@ export default function Leitor({
         {documento && (
           <div
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              width: 'max-content',
-              minWidth: '100%',
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              width: "max-content",
+              minWidth: "100%",
               gap: 20,
-              padding: '24px 32px',
-              boxSizing: 'border-box',
+              padding: "24px 32px",
+              boxSizing: "border-box",
             }}
           >
-            {Array.from(
-              { length: documento.numPages },
-              (_, indice) => (
-                <PaginaPDF
-                  key={indice + 1}
-                  documento={documento}
-                  numero={indice + 1}
-                  largura={largura}
-                  zoom={zoom}
-                  ajustar={ajustar}
-                />
-              ),
-            )}
+            {Array.from({ length: documento.numPages }, (_, indice) => (
+              <PaginaPDF
+                key={indice + 1}
+                documento={documento}
+                numero={indice + 1}
+                largura={largura}
+                zoom={zoom}
+                ajustar={ajustar}
+              />
+            ))}
           </div>
         )}
       </div>
     </div>
-  )
+  );
 }

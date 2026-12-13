@@ -129,8 +129,7 @@ export async function pdfParaImagens(
   const imagens: ImagemConvertida[] = [];
   const nomeBase = arquivo.name.replace(/\.pdf$/i, "");
 
-  const mimeType =
-    formato === "jpg" ? "image/jpeg" : "image/png";
+  const mimeType = formato === "jpg" ? "image/jpeg" : "image/png";
 
   try {
     const documento = await tarefa.promise;
@@ -254,9 +253,7 @@ export async function pdfParaWord(arquivo: File): Promise<Blob> {
     }
 
     if (paragrafos.length === 0) {
-      throw new Error(
-        "O PDF não contém texto extraível.",
-      );
+      throw new Error("O PDF não contém texto extraível.");
     }
 
     const word = new Document({
@@ -273,9 +270,7 @@ export async function pdfParaWord(arquivo: File): Promise<Blob> {
   }
 }
 
-export async function wordParaPDF(
-  arquivo: File,
-): Promise<Uint8Array> {
+export async function wordParaPDF(arquivo: File): Promise<Uint8Array> {
   const dados = await arquivo.arrayBuffer();
 
   const resultado = await mammoth.extractRawText({
@@ -285,9 +280,7 @@ export async function wordParaPDF(
   const texto = resultado.value;
 
   if (!texto.trim()) {
-    throw new Error(
-      "O documento Word não contém texto.",
-    );
+    throw new Error("O documento Word não contém texto.");
   }
 
   return textoParaPDF(texto);
@@ -298,9 +291,7 @@ export function baixarWord(blob: Blob, nome: string) {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = nome.endsWith(".docx")
-    ? nome
-    : `${nome}.docx`;
+  link.download = nome.endsWith(".docx") ? nome : `${nome}.docx`;
 
   document.body.appendChild(link);
   link.click();
@@ -309,32 +300,19 @@ export function baixarWord(blob: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function excelParaPDF(
-  arquivo: File,
-): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(
-    await arquivo.arrayBuffer(),
-  );
+export async function excelParaPDF(arquivo: File): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(await arquivo.arrayBuffer());
 
   const parser = new DOMParser();
   const textosCompartilhados: string[] = [];
 
-  const sharedStrings = await zip
-    .file("xl/sharedStrings.xml")
-    ?.async("string");
+  const sharedStrings = await zip.file("xl/sharedStrings.xml")?.async("string");
 
   if (sharedStrings) {
-    const xml = parser.parseFromString(
-      sharedStrings,
-      "application/xml",
-    );
+    const xml = parser.parseFromString(sharedStrings, "application/xml");
 
-    for (const item of Array.from(
-      xml.getElementsByTagName("si"),
-    )) {
-      const texto = Array.from(
-        item.getElementsByTagName("t"),
-      )
+    for (const item of Array.from(xml.getElementsByTagName("si"))) {
+      const texto = Array.from(item.getElementsByTagName("t"))
         .map((elemento) => elemento.textContent || "")
         .join("");
 
@@ -343,12 +321,8 @@ export async function excelParaPDF(
   }
 
   const planilhas = Object.keys(zip.files)
-    .filter((nome) =>
-      /^xl\/worksheets\/sheet\d+\.xml$/.test(nome),
-    )
-    .sort((a, b) =>
-      a.localeCompare(b, undefined, { numeric: true }),
-    );
+    .filter((nome) => /^xl\/worksheets\/sheet\d+\.xml$/.test(nome))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
   if (planilhas.length === 0) {
     throw new Error("Nenhuma planilha encontrada.");
@@ -357,45 +331,31 @@ export async function excelParaPDF(
   const partes: string[] = [];
 
   for (let indice = 0; indice < planilhas.length; indice++) {
-    const conteudo = await zip
-      .file(planilhas[indice])
-      ?.async("string");
+    const conteudo = await zip.file(planilhas[indice])?.async("string");
 
     if (!conteudo) continue;
 
-    const xml = parser.parseFromString(
-      conteudo,
-      "application/xml",
-    );
+    const xml = parser.parseFromString(conteudo, "application/xml");
 
     partes.push(`PLANILHA ${indice + 1}`);
     partes.push("");
 
-    const linhas = Array.from(
-      xml.getElementsByTagName("row"),
-    );
+    const linhas = Array.from(xml.getElementsByTagName("row"));
 
     for (const linha of linhas) {
       const valores: string[] = [];
 
-      const celulas = Array.from(
-        linha.getElementsByTagName("c"),
-      );
+      const celulas = Array.from(linha.getElementsByTagName("c"));
 
       for (const celula of celulas) {
         const tipo = celula.getAttribute("t");
 
-        let valor =
-          celula.getElementsByTagName("v")[0]
-            ?.textContent || "";
+        let valor = celula.getElementsByTagName("v")[0]?.textContent || "";
 
         if (tipo === "s") {
-          valor =
-            textosCompartilhados[Number(valor)] || "";
+          valor = textosCompartilhados[Number(valor)] || "";
         } else if (tipo === "inlineStr") {
-          valor = Array.from(
-            celula.getElementsByTagName("t"),
-          )
+          valor = Array.from(celula.getElementsByTagName("t"))
             .map((item) => item.textContent || "")
             .join("");
         } else if (tipo === "b") {
@@ -416,17 +376,11 @@ export async function excelParaPDF(
   return textoParaPDF(partes.join("\n"));
 }
 
-export async function powerpointParaPDF(
-  arquivo: File,
-): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(
-    await arquivo.arrayBuffer(),
-  );
+export async function powerpointParaPDF(arquivo: File): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(await arquivo.arrayBuffer());
 
   const slides = Object.keys(zip.files)
-    .filter((nome) =>
-      /^ppt\/slides\/slide\d+\.xml$/.test(nome),
-    )
+    .filter((nome) => /^ppt\/slides\/slide\d+\.xml$/.test(nome))
     .sort((a, b) => {
       const numeroA = Number(a.match(/slide(\d+)/)?.[1]);
       const numeroB = Number(b.match(/slide(\d+)/)?.[1]);
@@ -446,10 +400,7 @@ export async function powerpointParaPDF(
 
     if (!xml) continue;
 
-    const documento = parser.parseFromString(
-      xml,
-      "application/xml",
-    );
+    const documento = parser.parseFromString(xml, "application/xml");
 
     const elementos = documento.getElementsByTagNameNS(
       "http://schemas.openxmlformats.org/drawingml/2006/main",
@@ -471,7 +422,6 @@ export async function powerpointParaPDF(
   return textoParaPDF(partes.join("\n"));
 }
 
-
 export async function unirPDFs(arquivos: File[]): Promise<Uint8Array> {
   if (arquivos.length < 2) {
     throw new Error("Selecione pelo menos dois PDFs.");
@@ -481,7 +431,10 @@ export async function unirPDFs(arquivos: File[]): Promise<Uint8Array> {
 
   for (const arquivo of arquivos) {
     const original = await PDFDocument.load(await arquivo.arrayBuffer());
-    const paginas = await resultado.copyPages(original, original.getPageIndices());
+    const paginas = await resultado.copyPages(
+      original,
+      original.getPageIndices(),
+    );
     for (const pagina of paginas) resultado.addPage(pagina);
   }
 
@@ -510,14 +463,20 @@ export async function dividirPDF(
 
 export async function girarPDF(
   arquivo: File,
-  angulo: 90 | 180 | 270 = 90,
+  angulo: 0 | 90 | 180 | 270 = 90,
+  paginas?: number[],
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(await arquivo.arrayBuffer());
 
-  for (const pagina of pdf.getPages()) {
+  pdf.getPages().forEach((pagina, indice) => {
+    if (paginas && !paginas.includes(indice + 1)) {
+      return;
+    }
+
     const atual = pagina.getRotation().angle;
-    pagina.setRotation(degrees(((atual + angulo) % 360 + 360) % 360));
-  }
+
+    pagina.setRotation(degrees((((atual + angulo) % 360) + 360) % 360));
+  });
 
   return pdf.save();
 }

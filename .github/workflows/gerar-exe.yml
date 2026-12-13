@@ -1,4 +1,4 @@
-name: Gerar instalador PDFStudio
+name: Gerar instalador StudioPlus
 
 on:
   workflow_dispatch:
@@ -21,6 +21,35 @@ jobs:
 
       - name: Instalar dependências
         run: npm ci
+
+      - name: Instalar recursos de remoção de fundo
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "https://staticimgly.com/@imgly/background-removal-data/1.7.0/package.tgz" `
+            -OutFile "$env:RUNNER_TEMP/background-removal-data.tgz"
+
+          New-Item -ItemType Directory -Force `
+            -Path "$env:RUNNER_TEMP/imgly" | Out-Null
+
+          tar -xzf "$env:RUNNER_TEMP/background-removal-data.tgz" `
+            -C "$env:RUNNER_TEMP/imgly"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao extrair os recursos de IA."
+          }
+
+          New-Item -ItemType Directory -Force `
+            -Path "public/background-removal" | Out-Null
+
+          Copy-Item `
+            "$env:RUNNER_TEMP/imgly/package/dist/*" `
+            "public/background-removal/" `
+            -Recurse -Force
+
+          if (!(Test-Path "public/background-removal/resources.json")) {
+            throw "Recursos de remoção de fundo não encontrados."
+          }
 
       - name: Instalar QPDF
         run: |
@@ -88,5 +117,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: PDFStudio - Build ${{ github.run_number }}
+          name: StudioPlus - Build ${{ github.run_number }}
           files: release/*.exe
+          fail_on_unmatched_files: true

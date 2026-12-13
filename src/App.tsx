@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import {
   BookOpen,
+  Image,
+  Crop,
+  Maximize,
+  Minimize,
+  Eraser,
+  FlipHorizontal,
+  Stamp,
+  SlidersHorizontal,
   Images,
   FileText,
   FileImage,
@@ -8,7 +16,6 @@ import {
   FileSpreadsheet,
   Presentation,
   Settings,
-  LayoutDashboard,
   ArrowLeft,
   Files,
   Scissors,
@@ -27,12 +34,28 @@ import "@fontsource/poppins/500.css";
 import "@fontsource/poppins/600.css";
 import "@fontsource/poppins/700.css";
 
-import logo from "./assets/pdf-logo.png";
+import logo from "./assets/pdf-icon.png";
 import foto from "./assets/foto-jose.png";
 import rubrica from "./assets/rubrica-dark.png";
 import "./App.css";
 import Leitor, { type ArquivoPDF } from "./Leitor";
 import OCR from "./OCR";
+import RecortarImagem from "./RecortarImagem";
+import RedimensionarImagem from "./RedimensionarImagem";
+import ComprimirImagem from "./ComprimirImagem";
+import RemoverFundo from "./RemoverFundo";
+import GirarImagem from "./GirarImagem";
+import GirarPDF from "./GirarPDF";
+import EspelharImagem from "./EspelharImagem";
+import MarcaDagua from "./MarcaDagua";
+import AjustarImagem from "./AjustarImagem";
+
+import {
+  carregarImagem,
+  converterImagem,
+  salvarImagem,
+  type FormatoImagem,
+} from "./services/imagens";
 
 import {
   imagensParaPDF,
@@ -47,7 +70,6 @@ import {
   powerpointParaPDF,
   unirPDFs,
   dividirPDF,
-  girarPDF,
 } from "./services/pdf";
 
 const conversoes = [
@@ -146,12 +168,121 @@ const ferramentas = [
   },
 ];
 
+const imagens = [
+  {
+    titulo: "Visualizar imagens",
+    descricao: "Abra e visualize suas imagens",
+    icone: Image,
+    cor: "#2563EB",
+  },
+  {
+    titulo: "Converter para JPG",
+    descricao: "Converta imagens para JPG",
+    icone: FileImage,
+    cor: "#EA580C",
+  },
+  {
+    titulo: "Converter para PNG",
+    descricao: "Converta imagens para PNG",
+    icone: FileImage,
+    cor: "#059669",
+  },
+  {
+    titulo: "Converter para WEBP",
+    descricao: "Converta imagens para WEBP",
+    icone: FileImage,
+    cor: "#7C3AED",
+  },
+  {
+    titulo: "Converter para ICO",
+    descricao: "Crie ícones para Windows",
+    icone: FileType,
+    cor: "#0891B2",
+  },
+  {
+    titulo: "Converter para PDF",
+    descricao: "Transforme imagens em PDF",
+    icone: FileText,
+    cor: "#DC2626",
+  },
+  {
+    titulo: "Recortar imagem",
+    descricao: "Selecione a área desejada",
+    icone: Crop,
+    cor: "#2563EB",
+  },
+  {
+    titulo: "Redimensionar",
+    descricao: "Altere as dimensões da imagem",
+    icone: Maximize,
+    cor: "#059669",
+  },
+  {
+    titulo: "Comprimir imagem",
+    descricao: "Reduza o tamanho do arquivo",
+    icone: Minimize,
+    cor: "#EA580C",
+  },
+  {
+    titulo: "Remover fundo",
+    descricao: "Deixe o fundo transparente",
+    icone: Eraser,
+    cor: "#7C3AED",
+  },
+  {
+    titulo: "Girar imagem",
+    descricao: "Altere a orientação da imagem",
+    icone: RotateCw,
+    cor: "#0891B2",
+  },
+  {
+    titulo: "Espelhar imagem",
+    descricao: "Inverta horizontal ou verticalmente",
+    icone: FlipHorizontal,
+    cor: "#DB2777",
+  },
+  {
+    titulo: "Marca-d'água",
+    descricao: "Personalize suas imagens",
+    icone: Stamp,
+    cor: "#CA8A04",
+  },
+  {
+    titulo: "Ajustar imagem",
+    descricao: "Brilho, contraste e saturação",
+    icone: SlidersHorizontal,
+    cor: "#475569",
+  },
+];
+
 function App() {
-  const [tela, setTela] = useState<"inicio" | "ferramentas" | "ajustes">(
-    "inicio",
-  );
+  const [tela, setTela] = useState<
+    "inicio" | "pdf" | "imagens" | "ferramentas" | "ajustes"
+  >("inicio");
 
   const [mensagem, setMensagem] = useState("");
+  const [arquivoRecorte, setArquivoRecorte] = useState<File | null>(null);
+  const [arquivoComprimir, setArquivoComprimir] = useState<File | null>(null);
+  const [arquivoRemoverFundo, setArquivoRemoverFundo] = useState<File | null>(
+    null,
+  );
+  const [arquivoGirarImagem, setArquivoGirarImagem] = useState<File | null>(
+    null,
+  );
+  const [arquivoEspelhar, setArquivoEspelhar] = useState<File | null>(null);
+  const [arquivoMarcaDagua, setArquivoMarcaDagua] = useState<File | null>(null);
+  const [arquivoAjustarImagem, setArquivoAjustarImagem] = useState<File | null>(
+    null,
+  );
+  const [arquivoRedimensionar, setArquivoRedimensionar] = useState<File | null>(
+    null,
+  );
+  const [imagemVisualizada, setImagemVisualizada] = useState<{
+    url: string;
+    nome: string;
+    largura: number;
+    altura: number;
+  } | null>(null);
   const [leitorAberto, setLeitorAberto] = useState(false);
   const [ocrAberto, setOcrAberto] = useState(false);
   const [arquivoInicial, setArquivoInicial] = useState<ArquivoPDF | null>(null);
@@ -159,7 +290,6 @@ function App() {
   const [texto, setTexto] = useState("");
   const [processando, setProcessando] = useState(false);
   const [arquivoGirar, setArquivoGirar] = useState<File | null>(null);
-  const [angulo, setAngulo] = useState<90 | 180 | 270>(90);
 
   const [arquivoProteger, setArquivoProteger] = useState<File | null>(null);
   const [senha, setSenha] = useState("");
@@ -264,7 +394,41 @@ function App() {
     }
   }
 
-  const itens = tela === "ferramentas" ? ferramentas : conversoes;
+  const itens =
+    tela === "inicio"
+      ? [
+          {
+            titulo: "PDF",
+            descricao: "Ler e converter documentos",
+            icone: FileText,
+            cor: "#DC2626",
+          },
+          {
+            titulo: "Imagens",
+            descricao: "Visualizar e editar imagens",
+            icone: Images,
+            cor: "#2563EB",
+          },
+          {
+            titulo: "Ferramentas",
+            descricao: "Organizar e editar documentos",
+            icone: Files,
+            cor: "#7C3AED",
+          },
+          {
+            titulo: "Ajustes",
+            descricao: "Preferências do aplicativo",
+            icone: Settings,
+            cor: "#475569",
+          },
+        ]
+      : tela === "ferramentas"
+        ? ferramentas
+        : tela === "pdf"
+          ? conversoes
+          : tela === "imagens"
+            ? imagens
+            : [];
 
   function converterTextoDigitado() {
     if (!texto.trim() || processando) return;
@@ -288,6 +452,223 @@ function App() {
 
   async function abrirFuncao(titulo: string) {
     if (processando) return;
+    if (titulo === "Ajustar imagem") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoAjustarImagem(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Marca-d'água") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoMarcaDagua(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Espelhar imagem") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoEspelhar(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Girar imagem") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoGirarImagem(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Remover fundo") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoRemoverFundo(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Comprimir imagem") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoComprimir(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Redimensionar") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoRedimensionar(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Recortar imagem") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = () => {
+        const arquivo = input.files?.[0];
+
+        if (arquivo) {
+          setArquivoRecorte(arquivo);
+        }
+      };
+
+      input.click();
+      return;
+    }
+    if (titulo === "Visualizar imagens") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+
+      input.onchange = async () => {
+        const arquivo = input.files?.[0];
+
+        if (!arquivo) return;
+
+        try {
+          const imagem = await carregarImagem(arquivo);
+
+          setImagemVisualizada({
+            url: URL.createObjectURL(arquivo),
+            nome: arquivo.name,
+            largura: imagem.naturalWidth,
+            altura: imagem.naturalHeight,
+          });
+        } catch {
+          setMensagem("Não foi possível abrir a imagem.");
+        }
+      };
+
+      input.click();
+      return;
+    }
+    const formatos: Record<string, FormatoImagem> = {
+      "Converter para JPG": "jpg",
+      "Converter para PNG": "png",
+      "Converter para WEBP": "webp",
+      "Converter para ICO": "ico",
+    };
+
+    const formatoImagem = formatos[titulo];
+
+    if (formatoImagem) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.multiple = false;
+
+      input.onchange = async () => {
+        const arquivo = input.files?.[0];
+
+        if (!arquivo) return;
+
+        setProcessando(true);
+        setMensagem(`Convertendo para ${formatoImagem.toUpperCase()}...`);
+
+        try {
+          const blob = await converterImagem(arquivo, formatoImagem);
+          const nome = arquivo.name.replace(/\.[^.]+$/, "");
+
+          salvarImagem(blob, `${nome}.${formatoImagem}`);
+
+          setMensagem("Imagem convertida! Download solicitado.");
+        } catch (erro) {
+          setMensagem(
+            erro instanceof Error
+              ? erro.message
+              : "Não foi possível converter a imagem.",
+          );
+        } finally {
+          setProcessando(false);
+        }
+      };
+
+      input.click();
+      return;
+    }
+
+    if (
+      titulo === "PDF" ||
+      titulo === "Imagens" ||
+      titulo === "Ferramentas" ||
+      titulo === "Ajustes"
+    ) {
+      setTela(
+        titulo === "PDF"
+          ? "pdf"
+          : titulo === "Imagens"
+            ? "imagens"
+            : titulo === "Ferramentas"
+              ? "ferramentas"
+              : "ajustes",
+      );
+      return;
+    }
 
     if (titulo === "OCR de PDF") {
       setOcrAberto(true);
@@ -299,7 +680,7 @@ function App() {
       return;
     }
 
-    if (titulo === "Imagens para PDF") {
+    if (titulo === "Imagens para PDF" || titulo === "Converter para PDF") {
       const input = document.createElement("input");
 
       input.type = "file";
@@ -525,7 +906,6 @@ function App() {
         const arquivos = Array.from(input.files || []);
         if (!arquivos.length) return;
         if (titulo === "Girar páginas") {
-          setAngulo(90);
           setArquivoGirar(arquivos[0]);
           return;
         }
@@ -577,6 +957,144 @@ function App() {
     setMensagem(`${titulo}: função em desenvolvimento.`);
   }
 
+  if (arquivoGirar) {
+    return (
+      <GirarPDF arquivo={arquivoGirar} onVoltar={() => setArquivoGirar(null)} />
+    );
+  }
+
+  if (arquivoAjustarImagem) {
+    return (
+      <AjustarImagem
+        arquivo={arquivoAjustarImagem}
+        onVoltar={() => setArquivoAjustarImagem(null)}
+      />
+    );
+  }
+
+  if (arquivoMarcaDagua) {
+    return (
+      <MarcaDagua
+        arquivo={arquivoMarcaDagua}
+        onVoltar={() => setArquivoMarcaDagua(null)}
+      />
+    );
+  }
+
+  if (arquivoEspelhar) {
+    return (
+      <EspelharImagem
+        arquivo={arquivoEspelhar}
+        onVoltar={() => setArquivoEspelhar(null)}
+      />
+    );
+  }
+
+  if (arquivoGirarImagem) {
+    return (
+      <GirarImagem
+        arquivo={arquivoGirarImagem}
+        onVoltar={() => setArquivoGirarImagem(null)}
+      />
+    );
+  }
+
+  if (arquivoRemoverFundo) {
+    return (
+      <RemoverFundo
+        arquivo={arquivoRemoverFundo}
+        onVoltar={() => setArquivoRemoverFundo(null)}
+      />
+    );
+  }
+
+  if (arquivoComprimir) {
+    return (
+      <ComprimirImagem
+        arquivo={arquivoComprimir}
+        onVoltar={() => setArquivoComprimir(null)}
+      />
+    );
+  }
+
+  if (arquivoRedimensionar) {
+    return (
+      <RedimensionarImagem
+        arquivo={arquivoRedimensionar}
+        onVoltar={() => setArquivoRedimensionar(null)}
+      />
+    );
+  }
+
+  if (arquivoRecorte) {
+    return (
+      <RecortarImagem
+        arquivo={arquivoRecorte}
+        onVoltar={() => setArquivoRecorte(null)}
+      />
+    );
+  }
+
+  if (imagemVisualizada) {
+    return (
+      <div className="aplicativo">
+        <main
+          className="conteudo"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <header className="cabecalho">
+            <div>
+              <h1>{imagemVisualizada.nome}</h1>
+              <p>
+                {imagemVisualizada.largura} × {imagemVisualizada.altura} pixels
+              </p>
+            </div>
+
+            <button
+              className="botao-voltar"
+              onClick={() => {
+                URL.revokeObjectURL(imagemVisualizada.url);
+                setImagemVisualizada(null);
+              }}
+            >
+              <ArrowLeft size={20} />
+              Voltar
+            </button>
+          </header>
+
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(255,255,255,0.40)",
+              border: "1px solid rgba(30,64,100,0.50)",
+              borderRadius: 20,
+              backdropFilter: "blur(10px)",
+              padding: 20,
+              overflow: "hidden",
+            }}
+          >
+            <img
+              src={imagemVisualizada.url}
+              alt={imagemVisualizada.nome}
+              style={{
+                maxWidth: "100%",
+                maxHeight: "100%",
+                objectFit: "contain",
+              }}
+            />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (leitorAberto) {
     return (
       <Leitor
@@ -595,59 +1113,49 @@ function App() {
 
   return (
     <div className="aplicativo">
-      <aside className="menu-lateral">
-        <div className="marca">
-          <img src={logo} alt="PDFStudio" />
-          <h2>PDFStudio</h2>
-          <span>Windows Edition</span>
-        </div>
-
-        <nav className="navegacao">
-          <button
-            className={tela === "inicio" ? "ativo" : ""}
-            onClick={() => setTela("inicio")}
-          >
-            <LayoutDashboard size={22} />
-            Início
-          </button>
-
-          <button
-            className={tela === "ferramentas" ? "ativo" : ""}
-            onClick={() => setTela("ferramentas")}
-          >
-            <Files size={22} />
-            Ferramentas
-          </button>
-
-          <button
-            className={tela === "ajustes" ? "ativo" : ""}
-            onClick={() => setTela("ajustes")}
-          >
-            <Settings size={22} />
-            Ajustes
-          </button>
-        </nav>
-
-        <div className="versao">Versão 1.0.0</div>
-      </aside>
-
       <main className="conteudo">
-        <header className="cabecalho">
+        <header
+          className="cabecalho"
+          style={
+            tela === "inicio"
+              ? { justifyContent: "flex-start", gap: 8 }
+              : undefined
+          }
+        >
+          {tela === "inicio" && (
+            <img
+              src={logo}
+              alt="StudioPlus"
+              style={{
+                width: 65,
+                height: 65,
+                objectFit: "contain",
+              }}
+            />
+          )}
+
           <div>
             <h1>
-              {tela === "inicio"
-                ? "Converter PDF"
-                : tela === "ferramentas"
-                  ? "Ferramentas PDF"
-                  : "Ajustes"}
+              {
+                {
+                  inicio: "StudioPlus",
+                  pdf: "Converter PDF",
+                  imagens: "Imagens",
+                  ferramentas: "Ferramentas PDF",
+                  ajustes: "Ajustes",
+                }[tela]
+              }
             </h1>
-
             <p>
-              {tela === "inicio"
-                ? "Leitor e conversor de documentos"
-                : tela === "ferramentas"
-                  ? "Organize e edite seus documentos"
-                  : "Preferências do PDFStudio"}
+              {
+                {
+                  inicio: "Documentos e imagens em um só lugar",
+                  pdf: "Leitor e conversor de documentos",
+                  imagens: "Visualização, conversão e edição de imagens",
+                  ferramentas: "Organize e edite seus documentos",
+                  ajustes: "Preferências do StudioPlus",
+                }[tela]
+              }
             </p>
           </div>
 
@@ -734,9 +1242,9 @@ function App() {
             </button>
 
             <div className="card-informacoes">
-              <img src={logo} alt="PDFStudio" />
-              <h2>PDFStudio</h2>
-              <p>Leitor e conversor de PDFs</p>
+              <img src={logo} alt="StudioPlus" />
+              <h2>StudioPlus</h2>
+              <p>Documentos e imagens</p>
               <p>Versão 1.0.0</p>
               <span>Windows Edition</span>
             </div>
@@ -755,79 +1263,6 @@ function App() {
           </div>
         )}
       </main>
-
-      {arquivoGirar && (
-        <div className="modal-fundo">
-          <div
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Girar páginas"
-          >
-            <button
-              className="fechar-modal"
-              aria-label="Fechar"
-              onClick={() => setArquivoGirar(null)}
-            >
-              <X size={22} />
-            </button>
-            <h2>Girar páginas</h2>
-            <p>Escolha a rotação de todas as páginas.</p>
-            <div style={{ display: "flex", gap: 10 }}>
-              {([90, 180, 270] as const).map((valor) => (
-                <button
-                  key={valor}
-                  className="botao-confirmar"
-                  aria-pressed={angulo === valor}
-                  style={{
-                    border:
-                      angulo === valor
-                        ? "1px solid #67E8F9"
-                        : "1px solid transparent",
-                  }}
-                  onClick={() => setAngulo(valor)}
-                >
-                  {valor}°
-                </button>
-              ))}
-            </div>
-            <button
-              className="botao-confirmar"
-              onClick={async () => {
-                const arquivo = arquivoGirar;
-                setArquivoGirar(null);
-                setProcessando(true);
-                setMensagem("Girando páginas...");
-                try {
-                  const dados = await girarPDF(arquivo, angulo);
-                  baixarPDF(
-                    dados,
-                    `${arquivo.name.replace(/\.pdf$/i, "")}-girado.pdf`,
-                  );
-                  setMensagem("Páginas giradas! Download solicitado.");
-                } catch (erro) {
-                  setMensagem(
-                    erro instanceof Error
-                      ? erro.message
-                      : "Não foi possível girar o PDF.",
-                  );
-                } finally {
-                  setProcessando(false);
-                }
-              }}
-            >
-              Girar
-            </button>
-            <button
-              className="botao-confirmar"
-              style={{ background: "rgba(255,255,255,0.08)" }}
-              onClick={() => setArquivoGirar(null)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
 
       {arquivoProteger && (
         <div className="modal-fundo">
@@ -1132,7 +1567,7 @@ function App() {
             className="modal-card"
             role="dialog"
             aria-modal="true"
-            aria-label="PDFStudio"
+            aria-label="StudioPlus"
             onClick={(evento) => evento.stopPropagation()}
           >
             {!processando && (
@@ -1145,7 +1580,7 @@ function App() {
               </button>
             )}
 
-            <h2>PDFStudio</h2>
+            <h2>StudioPlus</h2>
 
             <p>{mensagem}</p>
 

@@ -1,5 +1,5 @@
 :root {
-  font-family: 'Poppins', sans-serif;
+  font-family: "Poppins", sans-serif;
   color: #ffffff;
   background: #102a36;
   font-synthesis: none;
@@ -57,24 +57,16 @@ p {
   height: 100vh;
   overflow: hidden;
   background:
-    linear-gradient(
-      rgba(10, 30, 40, 0.15),
-      rgba(10, 30, 40, 0.25)
-    ),
-    url('./assets/pdf-background.png') center / cover no-repeat;
+    linear-gradient(rgba(10, 30, 40, 0.15), rgba(10, 30, 40, 0.25)),
+    url("./assets/pdf-background.png") center / cover no-repeat;
 }
 
 /* MENU LATERAL */
 
 .menu-lateral {
-  width: 250px;
-  min-width: 250px;
-  display: flex;
-  flex-direction: column;
-  padding: 28px 18px;
-  background: rgba(12, 32, 44, 0.78);
-  backdrop-filter: blur(20px);
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(30, 64, 100, 0.2);
 }
 
 .marca {
@@ -196,19 +188,10 @@ p {
 }
 
 .card-funcao {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  width: 100%;
-  min-height: 105px;
-  padding: 20px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(23, 55, 69, 0.78);
-  backdrop-filter: blur(15px);
-  color: #ffffff;
-  text-align: left;
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(30, 64, 100, 0.2);
+  color: #183746;
 }
 
 .card-funcao:hover {
@@ -868,4 +851,293 @@ p {
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin-top: 18px;
+}
+
+/* Tema claro StudioPlus */
+
+:root {
+  color: #183746;
+  background: #eaf4fa;
+  color-scheme: light;
+}
+
+.aplicativo {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.25)),
+    url("./assets/pdf-background.png") center / cover no-repeat;
+}
+
+.menu-lateral {
+  background: rgba(255, 255, 255, 0.65);
+  border-right: 1px solid rgba(30, 64, 100, 0.15);
+}
+
+.marca h2,
+.cabecalho h1,
+.texto-card h3 {
+  color: #183746;
+}
+
+.marca span,
+.cabecalho p,
+.texto-card p,
+.versao {
+  color: #475569;
+}
+
+.navegacao button {
+  color: #334155;
+}
+
+.navegacao button:hover {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.navegacao button.ativo {
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.2);
+}
+
+.card-funcao {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(30, 64, 100, 0.15);
+  color: #183746;
+}
+
+.card-funcao:hover {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
+.icone-card {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.botao-voltar {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(30, 64, 100, 0.15);
+  color: #183746;
+}
+
+.menu-lateral {
+  width: 250px;
+  min-width: 250px;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 18px;
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(30, 64, 100, 0.5);
+  border-radius: 20px;
+}
+
+.card-funcao {
+  border-radius: 20px;
+  border: 1px solid rgba(30, 64, 100, 0.5);
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(10px);
+}
+
+/* Ajustes — Tema claro */
+
+.card-informacoes,
+.card-desenvolvedor {
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(30, 64, 100, 0.5);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+}
+
+.card-informacoes h2,
+.card-desenvolvedor h2 {
+  color: #183746;
+}
+
+.card-informacoes p,
+.card-desenvolvedor p {
+  color: #475569;
+}
+
+.card-informacoes span {
+  color: #0369a1;
+}
+
+.rubrica {
+  filter: brightness(0);
+}
+
+.foto {
+  border-color: rgba(30, 64, 100, 0.5);
+}
+
+.ajustes .card-funcao svg {
+  color: #0369a1;
+}
+
+/* Leitor de PDF — Tema claro */
+
+.leitor-pdf {
+  background: #eaf4fa;
+  color: #183746;
+}
+
+.leitor-cabecalho,
+.leitor-barra {
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(30, 64, 100, 0.2);
+}
+
+.leitor-nome h2,
+.leitor-barra span,
+.leitor-vazio h2 {
+  color: #183746;
+}
+
+.leitor-nome p,
+.leitor-vazio p {
+  color: #475569;
+}
+
+.leitor-cabecalho button,
+.leitor-barra button,
+.leitor-vazio button {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(30, 64, 100, 0.3);
+  color: #183746;
+}
+
+.leitor-cabecalho button:hover,
+.leitor-barra button:hover,
+.leitor-vazio button:hover {
+  background: #dbeafe;
+  border-color: #60a5fa;
+}
+
+.leitor-area {
+  background: #e2e8f0;
+}
+
+.leitor-separador {
+  background: rgba(30, 64, 100, 0.2);
+}
+
+.leitor-vazio {
+  color: #0369a1;
+}
+
+.leitor-pagina {
+  box-shadow: 0 8px 25px rgba(30, 64, 100, 0.15);
+}
+
+.leitor-erro {
+  color: #b91c1c;
+}
+
+/* OCR — Tema claro */
+
+.ocr-tela {
+  color: #183746;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.25)),
+    url("./assets/pdf-background.png") center / cover no-repeat;
+}
+
+.ocr-cabecalho p {
+  color: #475569;
+}
+
+.ocr-card {
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(30, 64, 100, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.ocr-card-titulo {
+  color: #7c3aed;
+}
+
+.ocr-card-titulo h2 {
+  color: #183746;
+}
+
+.ocr-card label,
+.ocr-arquivo p {
+  color: #475569;
+}
+
+.ocr-voltar {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(30, 64, 100, 0.3);
+  color: #183746;
+}
+
+.ocr-card select,
+.ocr-card input[type="number"],
+.ocr-texto {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(30, 64, 100, 0.3);
+  color: #183746;
+  color-scheme: light;
+}
+
+.ocr-card select option {
+  background: #ffffff;
+  color: #183746;
+}
+
+.ocr-arquivo {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.ocr-progresso progress::-webkit-progress-bar {
+  background: rgba(30, 64, 100, 0.15);
+}
+
+.ocr-erro {
+  color: #b91c1c;
+}
+
+.ocr-cabecalho h1 {
+  color: #183746;
+}
+
+/* Janelas e alertas — Tema claro */
+
+.modal-card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(30, 64, 100, 0.5);
+  color: #183746;
+  backdrop-filter: blur(15px);
+}
+
+.modal-card h2 {
+  color: #183746;
+}
+
+.modal-card p,
+.modal-card label {
+  color: #475569;
+}
+
+.fechar-modal {
+  color: #183746;
+}
+
+.modal-card input,
+.modal-card textarea,
+.modal-card select {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(30, 64, 100, 0.3);
+  color: #183746;
+  color-scheme: light;
+}
+
+.modal-card .botao-confirmar {
+  background: #0369a1;
+  color: #ffffff;
+}
+
+.modal-card .botao-confirmar:hover {
+  background: #075985;
 }

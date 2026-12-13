@@ -57,7 +57,7 @@ ipcMain.handle("pdf:abrir-pendente", async (evento) => {
 });
 
 function pastaPadrao() {
-  return path.join(app.getPath("downloads"), "PDFStudio");
+  return path.join(app.getPath("downloads"), "StudioPlus");
 }
 
 function arquivoConfiguracoes() {
@@ -105,9 +105,9 @@ function criarJanela() {
     height: 850,
     minWidth: 900,
     minHeight: 600,
-    title: "PDFStudio",
+    title: "StudioPlus",
     icon: path.join(__dirname, "../src/assets/pdf-icon.png"),
-    backgroundColor: "#102A36",
+    backgroundColor: "#EAF4FA",
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -368,15 +368,9 @@ ipcMain.handle("ocr:reconhecer", async (evento, dados, idioma) => {
       path.join(os.tmpdir(), "pdfstudio-ocr-"),
     );
 
-    const entrada = path.join(
-      pastaTemporaria,
-      "pagina.png",
-    );
+    const entrada = path.join(pastaTemporaria, "pagina.png");
 
-    const saida = path.join(
-      pastaTemporaria,
-      "resultado",
-    );
+    const saida = path.join(pastaTemporaria, "resultado");
 
     await fs.writeFile(entrada, dados);
 
@@ -404,14 +398,9 @@ ipcMain.handle("ocr:reconhecer", async (evento, dados, idioma) => {
       },
     );
 
-    const texto = await fs.readFile(
-      `${saida}.txt`,
-      "utf8",
-    );
+    const texto = await fs.readFile(`${saida}.txt`, "utf8");
 
-    const pdf = await fs.readFile(
-      `${saida}.pdf`,
-    );
+    const pdf = await fs.readFile(`${saida}.pdf`);
 
     return {
       sucesso: true,
@@ -457,7 +446,6 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     pastaAtual = await obterPastaDestino();
-
 
     configurarDownloads();
     criarJanela();

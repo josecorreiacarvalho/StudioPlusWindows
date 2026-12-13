@@ -31,3 +31,7 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+# Recursos de inteligência artificial
+/public/background-removal/
+/background-removal-data.tgz
+/package/

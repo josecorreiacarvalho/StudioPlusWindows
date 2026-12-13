@@ -1,166 +1,160 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   FolderOpen,
   ScanText,
   FileText,
   Download,
-} from 'lucide-react'
+} from "lucide-react";
 
-import * as pdfjs from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { PDFDocument } from 'pdf-lib'
-import { Document, Packer, Paragraph } from 'docx'
+import * as pdfjs from "pdfjs-dist";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { PDFDocument } from "pdf-lib";
+import { Document, Packer, Paragraph } from "docx";
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-type Idioma = 'por' | 'eng' | 'por+eng'
+type Idioma = "por" | "eng" | "por+eng";
 
 type ResultadoOCR = {
-  sucesso: boolean
-  texto?: string
-  pdf?: Uint8Array
-  erro?: string
-}
+  sucesso: boolean;
+  texto?: string;
+  pdf?: Uint8Array;
+  erro?: string;
+};
 
 type ApiOCR = {
   obterIdiomasOCR: () => Promise<{
-    sucesso: boolean
-    idiomas?: string[]
-    erro?: string
-  }>
-  reconhecerOCR: (
-    dados: Uint8Array,
-    idioma: Idioma
-  ) => Promise<ResultadoOCR>
-}
+    sucesso: boolean;
+    idiomas?: string[];
+    erro?: string;
+  }>;
+  reconhecerOCR: (dados: Uint8Array, idioma: Idioma) => Promise<ResultadoOCR>;
+};
 
 type Props = {
-  onVoltar: () => void
-}
+  onVoltar: () => void;
+};
 
 function obterAPI() {
   return (
     window as unknown as {
-      pdfstudio?: ApiOCR
+      pdfstudio?: ApiOCR;
     }
-  ).pdfstudio
+  ).pdfstudio;
 }
 
 function baixarArquivo(blob: Blob, nome: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
 
-  link.href = url
-  link.download = nome
+  link.href = url;
+  link.download = nome;
 
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 30000)
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 export default function OCR({ onVoltar }: Props) {
-  const arquivoRef = useRef<HTMLInputElement>(null)
+  const arquivoRef = useRef<HTMLInputElement>(null);
 
-  const [arquivo, setArquivo] = useState<File | null>(null)
-  const [idioma, setIdioma] = useState<Idioma>('por')
-  const [idiomas, setIdiomas] = useState<string[]>([])
-  const [totalPaginas, setTotalPaginas] = useState(0)
-  const [intervalo, setIntervalo] = useState('todas')
-  const [primeira, setPrimeira] = useState(1)
-  const [ultima, setUltima] = useState(1)
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [idioma, setIdioma] = useState<Idioma>("por");
+  const [idiomas, setIdiomas] = useState<string[]>([]);
+  const [totalPaginas, setTotalPaginas] = useState(0);
+  const [intervalo, setIntervalo] = useState("todas");
+  const [primeira, setPrimeira] = useState(1);
+  const [ultima, setUltima] = useState(1);
 
-  const [processando, setProcessando] = useState(false)
-  const [carregando, setCarregando] = useState(false)
-  const [progresso, setProgresso] = useState(0)
-  const [mensagem, setMensagem] = useState('')
-  const [erro, setErro] = useState('')
-  const [texto, setTexto] = useState('')
-  const [pdfFinal, setPdfFinal] = useState<Blob | null>(null)
+  const [processando, setProcessando] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [progresso, setProgresso] = useState(0);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
+  const [texto, setTexto] = useState("");
+  const [pdfFinal, setPdfFinal] = useState<Blob | null>(null);
 
   useEffect(() => {
     async function verificar() {
       try {
-        const api = obterAPI()
+        const api = obterAPI();
 
         if (!api) {
-          throw new Error('OCR indisponível.')
+          throw new Error("OCR indisponível.");
         }
 
-        const resultado = await api.obterIdiomasOCR()
+        const resultado = await api.obterIdiomasOCR();
 
         if (!resultado.sucesso) {
-          throw new Error(resultado.erro)
+          throw new Error(resultado.erro);
         }
 
-        const disponiveis = resultado.idiomas || []
+        const disponiveis = resultado.idiomas || [];
 
-        setIdiomas(disponiveis)
+        setIdiomas(disponiveis);
 
-        if (disponiveis.includes('por')) {
-          setIdioma('por')
-        } else if (disponiveis.includes('eng')) {
-          setIdioma('eng')
+        if (disponiveis.includes("por")) {
+          setIdioma("por");
+        } else if (disponiveis.includes("eng")) {
+          setIdioma("eng");
         } else {
-          setErro('Nenhum idioma disponível.')
+          setErro("Nenhum idioma disponível.");
         }
       } catch {
-        setErro('Não foi possível localizar o Tesseract OCR.')
+        setErro("Não foi possível localizar o Tesseract OCR.");
       }
     }
 
-    void verificar()
-  }, [])
+    void verificar();
+  }, []);
 
   async function selecionarPDF(novoArquivo: File) {
-    setCarregando(true)
-    setErro('')
-    setMensagem('')
-    setTexto('')
-    setPdfFinal(null)
-    setProgresso(0)
-    setArquivo(null)
-    setTotalPaginas(0)
+    setCarregando(true);
+    setErro("");
+    setMensagem("");
+    setTexto("");
+    setPdfFinal(null);
+    setProgresso(0);
+    setArquivo(null);
+    setTotalPaginas(0);
 
-    let tarefa: ReturnType<typeof pdfjs.getDocument> | undefined
+    let tarefa: ReturnType<typeof pdfjs.getDocument> | undefined;
 
     try {
-      const dados = new Uint8Array(
-        await novoArquivo.arrayBuffer()
-      )
+      const dados = new Uint8Array(await novoArquivo.arrayBuffer());
 
-      tarefa = pdfjs.getDocument({ data: dados })
+      tarefa = pdfjs.getDocument({ data: dados });
 
-      const documento = await tarefa.promise
+      const documento = await tarefa.promise;
 
-      setArquivo(novoArquivo)
-      setTotalPaginas(documento.numPages)
-      setPrimeira(1)
-      setUltima(documento.numPages)
+      setArquivo(novoArquivo);
+      setTotalPaginas(documento.numPages);
+      setPrimeira(1);
+      setUltima(documento.numPages);
     } catch {
-      setErro('Não foi possível abrir este PDF.')
+      setErro("Não foi possível abrir este PDF.");
     } finally {
-      await tarefa?.destroy().catch(() => {})
-      setCarregando(false)
+      await tarefa?.destroy().catch(() => {});
+      setCarregando(false);
     }
   }
 
   async function reconhecer() {
-    if (!arquivo || processando || carregando) return
+    if (!arquivo || processando || carregando) return;
 
-    const api = obterAPI()
+    const api = obterAPI();
 
     if (!api) {
-      setErro('OCR indisponível.')
-      return
+      setErro("OCR indisponível.");
+      return;
     }
 
-    const inicio = intervalo === 'todas' ? 1 : primeira
+    const inicio = intervalo === "todas" ? 1 : primeira;
 
-    const fim =
-      intervalo === 'todas' ? totalPaginas : ultima
+    const fim = intervalo === "todas" ? totalPaginas : ultima;
 
     if (
       !Number.isInteger(inicio) ||
@@ -169,147 +163,132 @@ export default function OCR({ onVoltar }: Props) {
       fim > totalPaginas ||
       inicio > fim
     ) {
-      setErro('Selecione um intervalo de páginas válido.')
-      return
+      setErro("Selecione um intervalo de páginas válido.");
+      return;
     }
 
-    setProcessando(true)
-    setProgresso(0)
-    setErro('')
-    setTexto('')
-    setPdfFinal(null)
+    setProcessando(true);
+    setProgresso(0);
+    setErro("");
+    setTexto("");
+    setPdfFinal(null);
 
-    let tarefa: ReturnType<typeof pdfjs.getDocument> | undefined
+    let tarefa: ReturnType<typeof pdfjs.getDocument> | undefined;
 
     try {
-      const dados = new Uint8Array(
-        await arquivo.arrayBuffer()
-      )
+      const dados = new Uint8Array(await arquivo.arrayBuffer());
 
-      tarefa = pdfjs.getDocument({ data: dados })
+      tarefa = pdfjs.getDocument({ data: dados });
 
-      const documento = await tarefa.promise
-      const resultadoPDF = await PDFDocument.create()
+      const documento = await tarefa.promise;
+      const resultadoPDF = await PDFDocument.create();
 
-      const textos: string[] = []
-      const quantidade = fim - inicio + 1
+      const textos: string[] = [];
+      const quantidade = fim - inicio + 1;
 
       for (let numero = inicio; numero <= fim; numero++) {
         setMensagem(
-          `Reconhecendo página ${numero - inicio + 1} de ${quantidade}...`
-        )
+          `Reconhecendo página ${numero - inicio + 1} de ${quantidade}...`,
+        );
 
-        const pagina = await documento.getPage(numero)
+        const pagina = await documento.getPage(numero);
 
         const viewport = pagina.getViewport({
           scale: 300 / 72,
-        })
+        });
 
-        const canvas = document.createElement('canvas')
+        const canvas = document.createElement("canvas");
 
-        canvas.width = Math.ceil(viewport.width)
-        canvas.height = Math.ceil(viewport.height)
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
 
         try {
           await pagina.render({
             canvas,
             viewport,
-          }).promise
+          }).promise;
 
-          const imagem = await new Promise<Blob>(
-            (resolve, reject) => {
-              canvas.toBlob((blob) => {
-                if (blob) {
-                  resolve(blob)
-                } else {
-                  reject(new Error('Erro ao renderizar página.'))
-                }
-              }, 'image/png')
-            }
-          )
+          const imagem = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((blob) => {
+              if (blob) {
+                resolve(blob);
+              } else {
+                reject(new Error("Erro ao renderizar página."));
+              }
+            }, "image/png");
+          });
 
           const resultado = await api.reconhecerOCR(
             new Uint8Array(await imagem.arrayBuffer()),
-            idioma
-          )
+            idioma,
+          );
 
           if (!resultado.sucesso || !resultado.pdf) {
-            throw new Error(
-              resultado.erro || `Erro na página ${numero}.`
-            )
+            throw new Error(resultado.erro || `Erro na página ${numero}.`);
           }
 
-          textos.push(resultado.texto || '')
+          textos.push(resultado.texto || "");
 
-          const paginaReconhecida = await PDFDocument.load(
-            resultado.pdf
-          )
+          const paginaReconhecida = await PDFDocument.load(resultado.pdf);
 
           const paginas = await resultadoPDF.copyPages(
             paginaReconhecida,
-            paginaReconhecida.getPageIndices()
-          )
+            paginaReconhecida.getPageIndices(),
+          );
 
           paginas.forEach((folha) => {
-            resultadoPDF.addPage(folha)
-          })
+            resultadoPDF.addPage(folha);
+          });
 
-          setProgresso(
-            Math.round(
-              ((numero - inicio + 1) / quantidade) * 100
-            )
-          )
+          setProgresso(Math.round(((numero - inicio + 1) / quantidade) * 100));
         } finally {
-          canvas.width = 0
-          canvas.height = 0
-          pagina.cleanup()
+          canvas.width = 0;
+          canvas.height = 0;
+          pagina.cleanup();
         }
       }
 
-      const bytes = await resultadoPDF.save()
+      const bytes = await resultadoPDF.save();
 
       setPdfFinal(
         new Blob([new Uint8Array(bytes)], {
-          type: 'application/pdf',
-        })
-      )
+          type: "application/pdf",
+        }),
+      );
 
-      setTexto(textos.join('\n\n'))
-      setMensagem('Reconhecimento concluído com sucesso!')
+      setTexto(textos.join("\n\n"));
+      setMensagem("Reconhecimento concluído com sucesso!");
     } catch (e) {
       setErro(
         e instanceof Error
           ? e.message
-          : 'Não foi possível concluir o reconhecimento.'
-      )
+          : "Não foi possível concluir o reconhecimento.",
+      );
 
-      setMensagem('')
+      setMensagem("");
     } finally {
-      await tarefa?.destroy().catch(() => {})
-      setProcessando(false)
+      await tarefa?.destroy().catch(() => {});
+      setProcessando(false);
     }
   }
 
   function nomeBase() {
-    return arquivo?.name.replace(/\.pdf$/i, '') || 'documento'
+    return arquivo?.name.replace(/\.pdf$/i, "") || "documento";
   }
 
   function exportarPDF() {
-    if (!pdfFinal) return
+    if (!pdfFinal) return;
 
-    baixarArquivo(
-      pdfFinal,
-      `${nomeBase()}-OCR.pdf`
-    )
+    baixarArquivo(pdfFinal, `${nomeBase()}-OCR.pdf`);
   }
 
   function exportarTXT() {
     baixarArquivo(
       new Blob([texto], {
-        type: 'text/plain;charset=utf-8',
+        type: "text/plain;charset=utf-8",
       }),
-      `${nomeBase()}-OCR.txt`
-    )
+      `${nomeBase()}-OCR.txt`,
+    );
   }
 
   async function exportarWord() {
@@ -321,24 +300,21 @@ export default function OCR({ onVoltar }: Props) {
               (linha) =>
                 new Paragraph({
                   text: linha,
-                })
+                }),
             ),
           },
         ],
-      })
+      });
 
-      const blob = await Packer.toBlob(documento)
+      const blob = await Packer.toBlob(documento);
 
-      baixarArquivo(
-        blob,
-        `${nomeBase()}-OCR.docx`
-      )
+      baixarArquivo(blob, `${nomeBase()}-OCR.docx`);
     } catch {
-      setErro('Não foi possível exportar para Word.')
+      setErro("Não foi possível exportar para Word.");
     }
   }
 
-  const ocupado = processando || carregando
+  const ocupado = processando || carregando;
 
   return (
     <div className="ocr-tela">
@@ -355,9 +331,7 @@ export default function OCR({ onVoltar }: Props) {
         <div>
           <h1>OCR de PDF</h1>
 
-          <p>
-            Reconheça textos em documentos digitalizados.
-          </p>
+          <p>Reconheça textos em documentos digitalizados.</p>
         </div>
       </header>
 
@@ -374,13 +348,13 @@ export default function OCR({ onVoltar }: Props) {
             accept=".pdf,application/pdf"
             hidden
             onChange={(evento) => {
-              const selecionado = evento.target.files?.[0]
+              const selecionado = evento.target.files?.[0];
 
               if (selecionado) {
-                void selecionarPDF(selecionado)
+                void selecionarPDF(selecionado);
               }
 
-              evento.target.value = ''
+              evento.target.value = "";
             }}
           />
 
@@ -419,30 +393,19 @@ export default function OCR({ onVoltar }: Props) {
           <select
             value={idioma}
             disabled={ocupado}
-            onChange={(evento) =>
-              setIdioma(evento.target.value as Idioma)
-            }
+            onChange={(evento) => setIdioma(evento.target.value as Idioma)}
           >
-            <option
-              value="por"
-              disabled={!idiomas.includes('por')}
-            >
+            <option value="por" disabled={!idiomas.includes("por")}>
               Português
             </option>
 
-            <option
-              value="eng"
-              disabled={!idiomas.includes('eng')}
-            >
+            <option value="eng" disabled={!idiomas.includes("eng")}>
               Inglês
             </option>
 
             <option
               value="por+eng"
-              disabled={
-                !idiomas.includes('por') ||
-                !idiomas.includes('eng')
-              }
+              disabled={!idiomas.includes("por") || !idiomas.includes("eng")}
             >
               Português e inglês
             </option>
@@ -453,17 +416,13 @@ export default function OCR({ onVoltar }: Props) {
           <select
             value={intervalo}
             disabled={ocupado}
-            onChange={(evento) =>
-              setIntervalo(evento.target.value)
-            }
+            onChange={(evento) => setIntervalo(evento.target.value)}
           >
             <option value="todas">Todas as páginas</option>
-            <option value="intervalo">
-              Selecionar intervalo
-            </option>
+            <option value="intervalo">Selecionar intervalo</option>
           </select>
 
-          {intervalo === 'intervalo' && (
+          {intervalo === "intervalo" && (
             <div className="ocr-intervalo">
               <div>
                 <label>Página inicial</label>
@@ -489,9 +448,7 @@ export default function OCR({ onVoltar }: Props) {
                   max={totalPaginas || 1}
                   value={ultima}
                   disabled={ocupado}
-                  onChange={(evento) =>
-                    setUltima(Number(evento.target.value))
-                  }
+                  onChange={(evento) => setUltima(Number(evento.target.value))}
                 />
               </div>
             </div>
@@ -499,18 +456,12 @@ export default function OCR({ onVoltar }: Props) {
 
           <button
             className="ocr-botao ocr-iniciar"
-            disabled={
-              !arquivo ||
-              ocupado ||
-              idiomas.length === 0
-            }
+            disabled={!arquivo || ocupado || idiomas.length === 0}
             onClick={() => void reconhecer()}
           >
             <ScanText size={22} />
 
-            {processando
-              ? 'Reconhecendo texto...'
-              : 'Iniciar reconhecimento'}
+            {processando ? "Reconhecendo texto..." : "Iniciar reconhecimento"}
           </button>
 
           {(processando || progresso > 0) && (
@@ -520,16 +471,11 @@ export default function OCR({ onVoltar }: Props) {
                 <strong>{progresso}%</strong>
               </div>
 
-              <progress
-                value={progresso}
-                max={100}
-              />
+              <progress value={progresso} max={100} />
             </div>
           )}
 
-          {erro && (
-            <div className="ocr-erro">{erro}</div>
-          )}
+          {erro && <div className="ocr-erro">{erro}</div>}
         </div>
 
         {pdfFinal && (
@@ -547,26 +493,17 @@ export default function OCR({ onVoltar }: Props) {
             />
 
             <div className="ocr-exportar">
-              <button
-                className="ocr-botao"
-                onClick={exportarPDF}
-              >
+              <button className="ocr-botao" onClick={exportarPDF}>
                 <Download size={20} />
                 PDF pesquisável
               </button>
 
-              <button
-                className="ocr-botao"
-                onClick={exportarTXT}
-              >
+              <button className="ocr-botao" onClick={exportarTXT}>
                 <Download size={20} />
                 TXT
               </button>
 
-              <button
-                className="ocr-botao"
-                onClick={() => void exportarWord()}
-              >
+              <button className="ocr-botao" onClick={() => void exportarWord()}>
                 <Download size={20} />
                 Word
               </button>
@@ -575,5 +512,5 @@ export default function OCR({ onVoltar }: Props) {
         )}
       </div>
     </div>
-  )
+  );
 }
