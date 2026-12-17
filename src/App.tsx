@@ -1262,7 +1262,7 @@ function App() {
               <img src={logo} alt="StudioPlus" />
               <h2>StudioPlus</h2>
               <p>Documentos e imagens</p>
-              <p>Versão 2.0.0</p>
+              <p>Versão 2.1.0</p>
               <span>Windows Edition</span>
             </div>
 

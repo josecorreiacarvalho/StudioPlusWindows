@@ -25,8 +25,8 @@ contextBridge.exposeInMainWorld("pdfstudio", {
     ipcRenderer.invoke("ocr:reconhecer", dados, idioma),
 
   mapearTextosPDF: (dados) => ipcRenderer.invoke("pdf:mapear-textos", dados),
-  editarTextoPDF: (dados, pagina, indice, texto) =>
-    ipcRenderer.invoke("pdf:editar-texto", dados, pagina, indice, texto),
+  editarTextoPDF: (dados, pagina, indice, texto, alinhamento) =>
+    ipcRenderer.invoke("pdf:editar-texto", dados, pagina, indice, texto, alinhamento),
   substituirImagemPDF: (dados, pagina, indice, imagem) =>
     ipcRenderer.invoke("pdf:substituir-imagem", dados, pagina, indice, imagem),
   transformarImagemPDF: (dados, pagina, indice, operacao) =>

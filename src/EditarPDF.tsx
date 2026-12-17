@@ -35,6 +35,7 @@ type TextoPDF = {
   horizontal?: boolean;
 };
 
+type Alinhamento = "automatico" | "esquerda" | "centro" | "direita";
 type ModoSelecao = "palavra" | "linha" | "paragrafo";
 type SelecaoBloco = { linhas: number[][]; originais: string[]; refluir?: boolean; uniformizar?: boolean };
 type TextoSelecionado = TextoPDF & { bloco?: SelecaoBloco; fontesMistas?: boolean };
@@ -215,6 +216,7 @@ type ApiEditor = {
     pagina: number,
     indice: number | SelecaoBloco,
     texto: string,
+    alinhamento: Alinhamento,
   ) => Promise<{
     sucesso: boolean;
     dados?: Uint8Array;
@@ -264,6 +266,7 @@ export default function EditarPDF({ onVoltar }: Props) {
   const [zoom, setZoom] = useState(1);
   const [paginas, setPaginas] = useState<PaginaPDF[]>([]);
   const [selecionado, setSelecionado] = useState<TextoSelecionado | null>(null);
+  const [alinhamento, setAlinhamento] = useState<Alinhamento>("automatico");
   const [uniformizar, setUniformizar] = useState(false);
   const [modoSelecao, setModoSelecao] = useState<ModoSelecao>("palavra");
   const [imagemSelecionada, setImagemSelecionada] = useState<ImagemPDF | null>(
@@ -752,6 +755,7 @@ export default function EditarPDF({ onVoltar }: Props) {
         pagina,
         selecionado.bloco ? { ...selecionado.bloco, refluir: modoSelecao === "paragrafo" && selecionado.bloco.linhas.length > 1, uniformizar } : selecionado.indice,
         novoTexto,
+        alinhamento,
       );
 
       if (!resultado.sucesso || !resultado.dados) {
@@ -1089,6 +1093,7 @@ export default function EditarPDF({ onVoltar }: Props) {
                         setErro("");
                         const alvo = selecionarGrupo(item, paginaAtual?.textos ?? [], modoSelecao, trechosPDFJS);
                         setUniformizar(false);
+                        setAlinhamento("automatico");
                         setSelecionado(alvo);
                         setNovoTexto(alvo.texto);
                       }}
@@ -1293,6 +1298,18 @@ export default function EditarPDF({ onVoltar }: Props) {
                     <span>Uniformizar formatação (usar a fonte, tamanho e cor do primeiro trecho do parágrafo)</span>
                   </label>
                 )}
+
+                <label style={{ display: "grid", gap: 6, fontSize: 12, margin: "8px 0 12px" }}>
+                  Alinhamento
+                  <select value={alinhamento} disabled={carregando || selecionado.horizontal === false}
+                    onChange={e => setAlinhamento(e.target.value as Alinhamento)}
+                    style={{ padding: 10, width: "100%", borderRadius: 10, border: "1px solid #9CB9CB", background: "#FFFFFF", color: "#183344", fontFamily: "Poppins, sans-serif" }}>
+                    <option value="automatico">Automático (preservar original)</option>
+                    <option value="esquerda">À esquerda</option>
+                    <option value="centro">Centralizado</option>
+                    <option value="direita">À direita</option>
+                  </select>
+                </label>
 
                 <textarea
                   value={novoTexto}

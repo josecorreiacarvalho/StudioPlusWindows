@@ -2,7 +2,7 @@
   "name": "studiopluswindows",
   "productName": "StudioPlus",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Editor e conversor de documentos e imagens para Windows",
   "author": "José C Carvalho",
   "type": "module",

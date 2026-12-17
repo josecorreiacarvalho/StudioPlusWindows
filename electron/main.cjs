@@ -187,7 +187,7 @@ ipcMain.handle("pdf:transformar-imagem", async (evento, dados, pagina, indice, o
 
 ipcMain.handle(
   "pdf:editar-texto",
-  async (evento, dados, pagina, indice, texto) => {
+  async (evento, dados, pagina, indice, texto, alinhamento = "automatico") => {
     let pastaTemporaria;
     const bloco = indice && typeof indice === "object" && Array.isArray(indice.linhas)
       && Array.isArray(indice.originais) && indice.linhas.length > 0 && indice.linhas.length <= 100
@@ -205,6 +205,7 @@ ipcMain.handle(
         !Number.isInteger(pagina) ||
         pagina < 1 ||
         (!bloco && (!Number.isInteger(indice) || indice < 0)) ||
+        !["automatico", "esquerda", "centro", "direita"].includes(alinhamento) ||
         typeof texto !== "string" ||
         !texto.trim() || texto.length > 100000
       ) {
@@ -223,10 +224,10 @@ ipcMain.handle(
 
       if (bloco) {
         const arquivoBloco = path.join(pastaTemporaria, "bloco.json");
-        await fs.writeFile(arquivoBloco, JSON.stringify({ linhas: indice.linhas, originais: indice.originais, texto, refluir: indice.refluir === true, uniformizar: indice.uniformizar === true }), "utf8");
+        await fs.writeFile(arquivoBloco, JSON.stringify({ linhas: indice.linhas, originais: indice.originais, texto, refluir: indice.refluir === true, uniformizar: indice.uniformizar === true, alinhamento }), "utf8");
         await executarEditorPDF(["editar-bloco", entrada, saida, String(pagina), arquivoBloco]);
       } else {
-        await executarEditorPDF(["editar", entrada, saida, String(pagina), String(indice), texto]);
+        await executarEditorPDF(["editar", entrada, saida, String(pagina), String(indice), texto, alinhamento]);
       }
 
       const resultado = await fs.readFile(saida);

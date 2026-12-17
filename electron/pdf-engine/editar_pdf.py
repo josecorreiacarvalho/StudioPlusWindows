@@ -463,7 +463,84 @@ def obter_origem_primeiro_caractere(pagina, objeto, ignorar_visiveis=0):
         pagina_texto.close()
 
 
-def substituir_objeto_texto(documento, pagina, objeto, texto, adicionais=(), limite_direita=None, marcador=None, estilo_base=None):
+ALINHAMENTOS = {"automatico", "esquerda", "centro", "direita"}
+
+
+def limites_grupo(grupo):
+    return {
+        "esquerda": min(l["esquerda"] for _, l in grupo),
+        "direita": max(l["direita"] for _, l in grupo),
+        "inferior": min(l["inferior"] for _, l in grupo),
+        "superior": max(l["superior"] for _, l in grupo),
+    }
+
+
+def limites_visiveis(lim):
+    # Alguns PDFs adicionam objetos vazios no fim de cada linha, com area zero.
+    # Eles nao sao palavras nem obstaculos e nao devem bloquear o alinhamento.
+    return (lim is not None and lim["direita"]-lim["esquerda"] > 0.05
+            and lim["superior"]-lim["inferior"] > 0.05)
+
+
+def detectar_alinhamento(alvo, textos, bbox):
+    # PDF nao guarda alinhamento de paragrafo: inferimos pelas linhas vizinhas.
+    x0, x1 = alvo["esquerda"], alvo["direita"]
+    y = (alvo["inferior"] + alvo["superior"]) / 2
+    altura = max(5, alvo["superior"] - alvo["inferior"])
+    tolerancia = max(2.5, altura * 0.32)
+    linhas = []
+    for lim in sorted((l for l in textos if limites_visiveis(l)), key=lambda l: (-(l["inferior"]+l["superior"])/2, l["esquerda"])):
+        cy = (lim["inferior"] + lim["superior"]) / 2
+        if abs(cy-y) <= altura * 0.65:
+            # Nao mover automaticamente uma palavra dentro de uma linha.
+            if ((lim["direita"] <= x0+0.2 and x0-lim["direita"] <= altura*1.8) or
+                (lim["esquerda"] >= x1-0.2 and lim["esquerda"]-x1 <= altura*1.8)):
+                return "esquerda"
+            continue
+        if abs(cy-y) > altura*7:
+            continue
+        linha = next((l for l in linhas if abs(l["y"]-cy) <= altura*0.5
+                      and lim["esquerda"] <= l["direita"]+altura*2.2
+                      and lim["direita"] >= l["esquerda"]-altura*2.2), None)
+        if linha:
+            linha["esquerda"] = min(linha["esquerda"], lim["esquerda"])
+            linha["direita"] = max(linha["direita"], lim["direita"])
+        else:
+            linhas.append({"y": cy, "esquerda": lim["esquerda"], "direita": lim["direita"]})
+
+    pontos = {"esquerda": 0, "centro": 0, "direita": 0}
+    for linha in linhas:
+        a, b = linha["esquerda"], linha["direita"]
+        if min(x1,b)-max(x0,a) < -tolerancia:
+            continue
+        peso = 1.0 / (1 + abs(linha["y"]-y)/altura*0.2)
+        for modo, distancia in (
+            ("esquerda", abs(a-x0)), ("centro", abs((a+b-x0-x1)/2)), ("direita", abs(b-x1)),
+        ):
+            if distancia <= tolerancia:
+                pontos[modo] += peso
+    if pontos["direita"] >= 0.6 and pontos["direita"] > max(pontos["esquerda"], pontos["centro"])+0.2:
+        return "direita"
+    if pontos["centro"] >= 0.6 and pontos["centro"] > max(pontos["esquerda"], pontos["direita"])+0.2:
+        return "centro"
+    l, _, r, _ = bbox
+    if (max(pontos.values()) == 0 and abs((x0+x1-l-r)/2) <= tolerancia
+        and x1-x0 < (r-l)*0.8):
+        return "centro"
+    return "esquerda"
+
+
+def limites_livres_esquerda(alvo, obstaculos, esquerda_pagina):
+    limite = esquerda_pagina + 0.5
+    for lim in obstaculos:
+        if (lim["direita"] <= alvo["esquerda"]+0.1
+            and min(alvo["superior"],lim["superior"]) > max(alvo["inferior"],lim["inferior"])):
+            limite = max(limite, lim["direita"]+0.5)
+    return limite
+
+
+def substituir_objeto_texto(documento, pagina, objeto, texto, adicionais=(), limite_direita=None, marcador=None, estilo_base=None, alinhamento="esquerda", limite_esquerda=None):
+    limites_originais = limites_grupo([(o, obter_limites(o)) for o in (objeto, *adicionais)])
     origem_original = obter_origem_primeiro_caractere(pagina, objeto, 1 if marcador else 0)
     origem_marcador = obter_origem_primeiro_caractere(pagina, objeto) if marcador else None
     if marcador and (origem_original is None or origem_marcador is None):
@@ -631,6 +708,15 @@ def substituir_objeto_texto(documento, pagina, objeto, texto, adicionais=(), lim
                 if origem_nova is not None:
                     dx = origem_original[0] - origem_nova[0]
                     dy = origem_original[1] - origem_nova[1]
+                    if alinhamento != "esquerda" and not marcador:
+                        novos = obter_limites(novo_objeto)
+                        if not novos:
+                            raise RuntimeError("Falha ao medir o texto.")
+                        if alinhamento == "direita":
+                            dx = limites_originais["direita"] - novos["direita"]
+                        elif alinhamento == "centro":
+                            dx = (limites_originais["esquerda"] + limites_originais["direita"]
+                                  - novos["esquerda"] - novos["direita"]) / 2
 
                     if abs(dx) > 0.001 or abs(dy) > 0.001:
                         matriz.e += dx
@@ -648,9 +734,11 @@ def substituir_objeto_texto(documento, pagina, objeto, texto, adicionais=(), lim
                                 "Falha ao atualizar o alinhamento."
                             )
 
-            if limite_direita is not None:
+            if limite_direita is not None or limite_esquerda is not None:
                 limites_novos = obter_limites(novo_objeto)
-                if not limites_novos or limites_novos["direita"] > limite_direita:
+                if (not limites_novos or
+                    (limite_direita is not None and limites_novos["direita"] > limite_direita+0.05) or
+                    (limite_esquerda is not None and limites_novos["esquerda"] < limite_esquerda-0.05)):
                     raise RuntimeError("O novo texto ultrapassa o espaco livre da linha. Encurte a frase ou divida o texto nas linhas existentes.")
 
         finally:
@@ -661,7 +749,7 @@ def substituir_objeto_texto(documento, pagina, objeto, texto, adicionais=(), lim
         raw.FPDFFont_Close(fonte)
 
 
-def substituir_texto(entrada, saida, numero, indice, texto):
+def substituir_texto(entrada, saida, numero, indice, texto, alinhamento="automatico"):
     if Path(entrada).resolve() == Path(saida).resolve():
         raise RuntimeError("Escolha outro arquivo de destino.")
 
@@ -692,7 +780,32 @@ def substituir_texto(entrada, saida, numero, indice, texto):
             texto = retirar_marcador(texto, marca)
             if not texto.strip():
                 raise RuntimeError("Digite o texto da lista sem apagar o marcador.")
-        substituir_objeto_texto(documento, pagina, objeto, texto, marcador=marca)
+        if alinhamento not in ALINHAMENTOS:
+            raise RuntimeError("Alinhamento invalido.")
+        alvo = obter_limites(objeto)
+        vizinhos = []
+        for i in range(quantidade):
+            o = raw.FPDFPage_GetObject(pagina.raw, i)
+            if i != indice and raw.FPDFPageObj_GetType(o) == raw.FPDF_PAGEOBJ_TEXT:
+                lim = obter_limites(o)
+                if limites_visiveis(lim):
+                    vizinhos.append(lim)
+        bbox = pagina.get_bbox()
+        matriz = raw.FS_MATRIX()
+        horizontal = raw.FPDFPageObj_GetMatrix(objeto, ctypes.byref(matriz)) and abs(matriz.b)<0.001 and abs(matriz.c)<0.001 and matriz.a>0 and matriz.d>0
+        if marca or not horizontal:
+            alinhamento = "esquerda"
+        elif alinhamento == "automatico":
+            alinhamento = detectar_alinhamento(alvo, vizinhos, bbox)
+        esquerda = limites_livres_esquerda(alvo, vizinhos, bbox[0]) if alinhamento != "esquerda" else None
+        direita = None
+        if alinhamento != "esquerda":
+            direita = bbox[2]-0.5
+            for lim in vizinhos:
+                if lim["esquerda"] >= alvo["direita"]-0.1 and min(alvo["superior"],lim["superior"]) > max(alvo["inferior"],lim["inferior"]):
+                    direita = min(direita, lim["esquerda"]-0.5)
+        substituir_objeto_texto(documento, pagina, objeto, texto, marcador=marca,
+                                alinhamento=alinhamento, limite_esquerda=esquerda, limite_direita=direita)
         documento.save(saida)
 
         pagina.close()
@@ -738,7 +851,7 @@ def retirar_marcador(texto, marca):
     return texto
 
 
-def distribuir_paragrafo(documento, pagina, grupos, limites, marcadores, texto, estilo):
+def distribuir_paragrafo(documento, pagina, grupos, limites, marcadores, texto, estilo, alinhamentos=None, esquerdas=None):
     nome, tamanho, escala_x, escala_y, _, _ = estilo
     caminho = localizar_fonte(nome)
     if caminho is None:
@@ -767,11 +880,20 @@ def distribuir_paragrafo(documento, pagina, grupos, limites, marcadores, texto, 
                 raw.FPDFPageObj_Destroy(objeto)
 
         espacos = []
-        for grupo, limite, marca in zip(grupos, limites, marcadores):
+        for i, (grupo, limite, marca) in enumerate(zip(grupos, limites, marcadores)):
             origem = obter_origem_primeiro_caractere(pagina, grupo[0][0], 1 if marca else 0)
             if origem is None:
                 raise RuntimeError("Nao foi possivel identificar o recuo do paragrafo.")
-            espacos.append(limite - origem[0] - 0.5)
+            modo = alinhamentos[i] if alinhamentos else "esquerda"
+            alvo = limites_grupo(grupo)
+            if modo == "direita":
+                espaco = alvo["direita"] - esquerdas[i]
+            elif modo == "centro":
+                centro = (alvo["esquerda"] + alvo["direita"]) / 2
+                espaco = 2 * min(centro-esquerdas[i], limite-centro)
+            else:
+                espaco = limite-origem[0]
+            espacos.append(espaco - 0.5)
 
         linhas = []
         for trecho in texto.split("\n"):
@@ -809,6 +931,9 @@ def substituir_bloco(entrada, saida, numero, arquivo_dados):
     novas = dados["texto"].replace("\r\n", "\n").replace("\r", "\n").split("\n")
     refluir = dados.get("refluir") is True
     uniformizar = refluir and dados.get("uniformizar") is True
+    alinhamento = dados.get("alinhamento", "automatico")
+    if alinhamento not in ALINHAMENTOS:
+        raise RuntimeError("Alinhamento invalido.")
     if not linhas or len(linhas) > 100 or len(originais) != len(linhas) or (not refluir and len(novas) > len(linhas)):
         raise RuntimeError("Mantenha o numero de linhas originais do bloco.")
     if not any(t.strip() for t in novas):
@@ -878,7 +1003,7 @@ def substituir_bloco(entrada, saida, numero, arquivo_dados):
                 if tipo not in tipos_obstaculo:
                     continue
                 lim = obter_limites(obj)
-                if not lim:
+                if not limites_visiveis(lim):
                     continue
                 if tipo == raw.FPDF_PAGEOBJ_TEXT:
                     todos_textos.append(lim)
@@ -915,6 +1040,11 @@ def substituir_bloco(entrada, saida, numero, arquivo_dados):
                 return limite
 
             limites_linhas = [limite_linha(grupo) for grupo in grupos]
+            alvos = [limites_grupo(grupo) for grupo in grupos]
+            alinhamentos = ["esquerda" if marca else
+                detectar_alinhamento(alvo, todos_textos, pagina.get_bbox()) if alinhamento == "automatico" else alinhamento
+                for alvo, marca in zip(alvos, marcadores_originais)]
+            esquerdas = [limites_livres_esquerda(alvo, nao_selecionados, esquerda_pagina) for alvo in alvos]
             estilo_base = None
             if refluir:
                 estilos = [estilo_bloco(obj) for grupo in grupos for obj, _ in grupo]
@@ -931,9 +1061,9 @@ def substituir_bloco(entrada, saida, numero, arquivo_dados):
                         raise RuntimeError("Use o modo Linha para editar itens de lista.")
                     estilo_base = estilos[0]
                     novas = distribuir_paragrafo(documento, pagina, grupos, limites_linhas,
-                        marcadores_embutidos, "\n".join(novas).strip(), estilo_base)
+                        marcadores_embutidos, "\n".join(novas).strip(), estilo_base, alinhamentos, esquerdas)
 
-            for grupo, original, novo, marca, embutido, limite in zip(grupos, originais, novas, marcadores_originais, marcadores_embutidos, limites_linhas):
+            for grupo, original, novo, marca, embutido, limite, modo, esquerda in zip(grupos, originais, novas, marcadores_originais, marcadores_embutidos, limites_linhas, alinhamentos, esquerdas):
                 if marca:
                     original, novo = retirar_marcador(original, marca), retirar_marcador(novo, marca)
                 if novo == original and not uniformizar:
@@ -953,7 +1083,8 @@ def substituir_bloco(entrada, saida, numero, arquivo_dados):
                         raise RuntimeError("Falha ao atualizar pagina.")
                     continue
                 substituir_objeto_texto(documento, pagina, objetos[0], novo,
-                                         objetos[1:], limite, marcador=embutido, estilo_base=estilo_base)
+                                         objetos[1:], limite, marcador=embutido, estilo_base=estilo_base,
+                                         alinhamento=modo, limite_esquerda=esquerda if modo != "esquerda" else None)
             documento.save(saida)
         finally:
             pagina.close()
@@ -1149,13 +1280,14 @@ if __name__ == "__main__":
         elif len(sys.argv) == 6 and sys.argv[1] == "editar-bloco":
             substituir_bloco(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5])
 
-        elif len(sys.argv) == 7 and sys.argv[1] == "editar":
+        elif len(sys.argv) in (7, 8) and sys.argv[1] == "editar":
             substituir_texto(
                 sys.argv[2],
                 sys.argv[3],
                 int(sys.argv[4]),
                 int(sys.argv[5]),
-                sys.argv[6]
+                sys.argv[6],
+                sys.argv[7] if len(sys.argv) == 8 else "automatico"
             )
 
         elif len(sys.argv) == 7 and sys.argv[1] == "transformar-imagem":
