@@ -2,7 +2,7 @@
   "name": "studiopluswindows",
   "productName": "StudioPlus",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Editor e conversor de documentos e imagens para Windows",
   "author": "José C Carvalho",
   "type": "module",
@@ -13,6 +13,7 @@
     "build": "tsc -b && vite build --base=./",
     "lint": "oxlint",
     "preview": "vite preview",
+    "pack": "npm run build && electron-builder --win --x64 --dir",
     "dist": "npm run build && electron-builder --win nsis --x64"
   },
   "dependencies": {
@@ -65,6 +66,13 @@
       {
         "from": "C:/Program Files/Tesseract-OCR",
         "to": "tesseract",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "pdf-runtime/pdf-engine",
+        "to": "pdf-engine",
         "filter": [
           "**/*"
         ]

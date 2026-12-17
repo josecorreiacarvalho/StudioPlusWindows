@@ -27,6 +27,7 @@ import {
   FolderOpen,
   RefreshCw,
   X,
+  FilePenLine,
 } from "lucide-react";
 
 import "@fontsource/poppins/400.css";
@@ -39,6 +40,7 @@ import foto from "./assets/foto-jose.png";
 import rubrica from "./assets/rubrica-dark.png";
 import "./App.css";
 import Leitor, { type ArquivoPDF } from "./Leitor";
+import EditarPDF from "./EditarPDF";
 import OCR from "./OCR";
 import RecortarImagem from "./RecortarImagem";
 import RedimensionarImagem from "./RedimensionarImagem";
@@ -166,6 +168,12 @@ const ferramentas = [
     icone: ScanText,
     cor: "#C4B5FD",
   },
+  {
+    titulo: "Editar PDF",
+    descricao: "Modificar textos e imagens do documento",
+    icone: FilePenLine,
+    cor: "#34D399",
+  },
 ];
 
 const imagens = [
@@ -284,6 +292,7 @@ function App() {
     altura: number;
   } | null>(null);
   const [leitorAberto, setLeitorAberto] = useState(false);
+  const [editorAberto, setEditorAberto] = useState(false);
   const [ocrAberto, setOcrAberto] = useState(false);
   const [arquivoInicial, setArquivoInicial] = useState<ArquivoPDF | null>(null);
   const [modalTexto, setModalTexto] = useState(false);
@@ -672,6 +681,11 @@ function App() {
 
     if (titulo === "OCR de PDF") {
       setOcrAberto(true);
+      return;
+    }
+
+    if (titulo === "Editar PDF") {
+      setEditorAberto(true);
       return;
     }
 
@@ -1095,6 +1109,10 @@ function App() {
     );
   }
 
+  if (editorAberto) {
+    return <EditarPDF onVoltar={() => setEditorAberto(false)} />;
+  }
+
   if (leitorAberto) {
     return (
       <Leitor
@@ -1184,8 +1202,7 @@ function App() {
                   key={item.titulo}
                   className="card-funcao"
                   style={{
-                    gridColumn:
-                      item.titulo === "OCR de PDF" ? "1 / -1" : "auto",
+                    gridColumn: "auto",
                     display: "flex",
                     flexDirection: "row",
                     alignItems: "center",
@@ -1245,7 +1262,7 @@ function App() {
               <img src={logo} alt="StudioPlus" />
               <h2>StudioPlus</h2>
               <p>Documentos e imagens</p>
-              <p>Versão 1.0.0</p>
+              <p>Versão 2.0.0</p>
               <span>Windows Edition</span>
             </div>
 

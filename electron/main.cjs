@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, session } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, session, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const os = require("node:os");
@@ -7,6 +7,298 @@ const { promisify } = require("node:util");
 const { randomBytes } = require("node:crypto");
 
 const executar = promisify(execFile);
+
+// ======================================================
+// Editor de PDF
+// ======================================================
+
+async function executarEditorPDF(argumentos) {
+  const executavel = app.isPackaged
+    ? path.join(process.resourcesPath, "pdf-engine", "pdf-engine.exe")
+    : "python";
+
+  const parametros = app.isPackaged
+    ? argumentos
+    : [path.join(__dirname, "pdf-engine", "editar_pdf.py"), ...argumentos];
+
+  const { stdout } = await executar(executavel, parametros, {
+    windowsHide: true,
+    timeout: 120000,
+    maxBuffer: 50 * 1024 * 1024,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PYTHONIOENCODING: "utf-8",
+    },
+  });
+
+  return stdout.trim();
+}
+
+ipcMain.handle("pdf:baixar-fonte", async (evento, nome) => {
+  try {
+    if (evento.sender !== janelaPrincipal?.webContents ||
+        typeof nome !== "string" || !nome.trim() || nome.length > 256) {
+      throw new Error("Nome de fonte inválido.");
+    }
+    await executarEditorPDF(["baixar-fonte", nome]);
+    return { sucesso: true };
+  } catch (erro) {
+    const detalhe = String(erro.stderr || "").trim();
+    return { sucesso: false, erro: detalhe || "Não foi possível baixar a fonte. Verifique a conexão." };
+  }
+});
+
+ipcMain.handle("pdf:buscar-fonte", async (evento, nome) => {
+  try {
+    if (evento.sender !== janelaPrincipal?.webContents || typeof nome !== "string" || !nome.trim() || nome.length > 256) {
+      throw new Error("Nome de fonte inválido.");
+    }
+    const familia = nome.trim().replace(/^[A-Z]{6}\+/, "")
+      .replace(/[-_, ]?(?:ExtraBold|ExtraLight|SemiBold|DemiBold|UltraBold|UltraLight|Bold|Black|Medium|Regular|Light|Thin|Heavy)(?:Italic|Oblique)?$/i, "")
+      .replace(/[-_, ]?(?:Italic|Oblique)$/i, "")
+      .replace(/([a-z])([A-Z])/g, "$1 $2").trim() || nome.trim();
+    await shell.openExternal("https://fonts.google.com/?query=" + encodeURIComponent(familia));
+    return { sucesso: true };
+  } catch (erro) {
+    return { sucesso: false, erro: "Não foi possível abrir o Google Fonts." };
+  }
+});
+
+ipcMain.handle("pdf:importar-fonte", async (evento, nome) => {
+  try {
+    if (evento.sender !== janelaPrincipal?.webContents || typeof nome !== "string" || !nome.trim() || nome.length > 256) {
+      throw new Error("Dados inválidos.");
+    }
+    const janela = BrowserWindow.fromWebContents(evento.sender);
+    const escolha = await dialog.showOpenDialog(janela, {
+      title: "Importar fonte original",
+      properties: ["openFile"],
+      filters: [{ name: "Fonte TrueType", extensions: ["ttf"] }],
+    });
+    if (escolha.canceled || !escolha.filePaths.length) return { sucesso: false, cancelado: true };
+    await executarEditorPDF(["importar-fonte", escolha.filePaths[0], nome]);
+    return { sucesso: true };
+  } catch (erro) {
+    return { sucesso: false, erro: String(erro.stderr || erro.message || "Falha ao importar fonte.").trim() };
+  }
+});
+
+ipcMain.handle(
+  "pdf:substituir-imagem",
+  async (evento, dados, pagina, indice, imagem) => {
+    let pastaTemporaria;
+
+    try {
+      if (
+        evento.sender !== janelaPrincipal?.webContents ||
+        !(dados instanceof Uint8Array) ||
+        !dados.length ||
+        !(imagem instanceof Uint8Array) ||
+        !imagem.length ||
+        !Number.isInteger(pagina) ||
+        pagina < 1 ||
+        !Number.isInteger(indice) ||
+        indice < 0
+      ) {
+        throw new Error("Dados inválidos.");
+      }
+
+      pastaTemporaria = await fs.mkdtemp(
+        path.join(os.tmpdir(), "studioplus-imagem-"),
+      );
+
+      const entrada = path.join(pastaTemporaria, "original.pdf");
+
+      const saida = path.join(pastaTemporaria, "editado.pdf");
+
+      const caminhoImagem = path.join(pastaTemporaria, "imagem");
+
+      await fs.writeFile(entrada, dados);
+      await fs.writeFile(caminhoImagem, imagem);
+
+      await executarEditorPDF([
+        "substituir-imagem",
+        entrada,
+        saida,
+        String(pagina),
+        String(indice),
+        caminhoImagem,
+      ]);
+
+      const resultado = await fs.readFile(saida);
+
+      return {
+        sucesso: true,
+        dados: new Uint8Array(resultado),
+      };
+    } catch (erro) {
+      console.error("Erro ao substituir imagem:", erro);
+
+      return {
+        sucesso: false,
+        erro: "Não foi possível substituir a imagem.",
+      };
+    } finally {
+      if (pastaTemporaria) {
+        await fs
+          .rm(pastaTemporaria, {
+            recursive: true,
+            force: true,
+          })
+          .catch(() => {});
+      }
+    }
+  },
+);
+
+ipcMain.handle("pdf:transformar-imagem", async (evento, dados, pagina, indice, operacao) => {
+  let pastaTemporaria;
+  try {
+    const num = (v, limite = 1000000) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= limite;
+    const acao = operacao?.acao;
+    const valida = acao === "excluir" ||
+      (acao === "mover" && num(operacao.dx) && num(operacao.dy)) ||
+      (acao === "redimensionar" && num(operacao.escala, 20) && operacao.escala >= 0.05 && num(operacao.x) && num(operacao.y)) ||
+      (acao === "girar" && [90, 180, 270].includes(operacao.angulo));
+    if (evento.sender !== janelaPrincipal?.webContents ||
+        !(dados instanceof Uint8Array) || !dados.length ||
+        !Number.isInteger(pagina) || pagina < 1 ||
+        !Number.isInteger(indice) || indice < 0 || !valida) {
+      throw new Error("Dados inválidos.");
+    }
+    const parametros = acao === "mover" ? { acao, dx: operacao.dx, dy: operacao.dy }
+      : acao === "redimensionar" ? { acao, escala: operacao.escala, x: operacao.x, y: operacao.y }
+      : acao === "girar" ? { acao, angulo: operacao.angulo }
+      : { acao };
+    pastaTemporaria = await fs.mkdtemp(path.join(os.tmpdir(), "studioplus-imagem-"));
+    const entrada = path.join(pastaTemporaria, "original.pdf");
+    const saida = path.join(pastaTemporaria, "editado.pdf");
+    await fs.writeFile(entrada, dados);
+    await executarEditorPDF(["transformar-imagem", entrada, saida, String(pagina),
+      String(indice), JSON.stringify(parametros)]);
+    return { sucesso: true, dados: new Uint8Array(await fs.readFile(saida)) };
+  } catch (erro) {
+    return { sucesso: false, erro: String(erro.stderr || erro.message || "Não foi possível editar a imagem.").trim() };
+  } finally {
+    if (pastaTemporaria) await fs.rm(pastaTemporaria, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+ipcMain.handle(
+  "pdf:editar-texto",
+  async (evento, dados, pagina, indice, texto) => {
+    let pastaTemporaria;
+    const bloco = indice && typeof indice === "object" && Array.isArray(indice.linhas)
+      && Array.isArray(indice.originais) && indice.linhas.length > 0 && indice.linhas.length <= 100
+      && indice.linhas.length === indice.originais.length
+      && indice.originais.every(v => typeof v === "string")
+      && indice.linhas.every(linha => Array.isArray(linha) && linha.length > 0
+        && linha.every(i => Number.isInteger(i) && i >= 0))
+      && indice.linhas.flat().length <= 5000;
+
+    try {
+      if (
+        evento.sender !== janelaPrincipal?.webContents ||
+        !(dados instanceof Uint8Array) ||
+        !dados.length ||
+        !Number.isInteger(pagina) ||
+        pagina < 1 ||
+        (!bloco && (!Number.isInteger(indice) || indice < 0)) ||
+        typeof texto !== "string" ||
+        !texto.trim() || texto.length > 100000
+      ) {
+        throw new Error("Dados inválidos.");
+      }
+
+      pastaTemporaria = await fs.mkdtemp(
+        path.join(os.tmpdir(), "studioplus-edicao-"),
+      );
+
+      const entrada = path.join(pastaTemporaria, "original.pdf");
+
+      const saida = path.join(pastaTemporaria, "editado.pdf");
+
+      await fs.writeFile(entrada, dados);
+
+      if (bloco) {
+        const arquivoBloco = path.join(pastaTemporaria, "bloco.json");
+        await fs.writeFile(arquivoBloco, JSON.stringify({ linhas: indice.linhas, originais: indice.originais, texto, refluir: indice.refluir === true, uniformizar: indice.uniformizar === true }), "utf8");
+        await executarEditorPDF(["editar-bloco", entrada, saida, String(pagina), arquivoBloco]);
+      } else {
+        await executarEditorPDF(["editar", entrada, saida, String(pagina), String(indice), texto]);
+      }
+
+      const resultado = await fs.readFile(saida);
+
+      return {
+        sucesso: true,
+        dados: new Uint8Array(resultado),
+      };
+    } catch (erro) {
+      console.error("Erro ao editar PDF:", erro);
+
+      return {
+        sucesso: false,
+        erro: String(erro.stderr || "Não foi possível alterar o texto do PDF.").trim(),
+      };
+    } finally {
+      if (pastaTemporaria) {
+        await fs
+          .rm(pastaTemporaria, {
+            recursive: true,
+            force: true,
+          })
+          .catch(() => {});
+      }
+    }
+  },
+);
+
+ipcMain.handle("pdf:mapear-textos", async (evento, dados) => {
+  let pastaTemporaria;
+
+  try {
+    if (
+      evento.sender !== janelaPrincipal?.webContents ||
+      !(dados instanceof Uint8Array) ||
+      !dados.length
+    ) {
+      throw new Error("Documento inválido.");
+    }
+
+    pastaTemporaria = await fs.mkdtemp(
+      path.join(os.tmpdir(), "studioplus-editor-"),
+    );
+
+    const entrada = path.join(pastaTemporaria, "original.pdf");
+
+    await fs.writeFile(entrada, dados);
+
+    const resultado = await executarEditorPDF(["mapear", entrada]);
+
+    return {
+      sucesso: true,
+      paginas: JSON.parse(resultado),
+    };
+  } catch (erro) {
+    console.error("Erro ao mapear PDF:", erro);
+
+    return {
+      sucesso: false,
+      erro: "Não foi possível identificar os textos do PDF.",
+    };
+  } finally {
+    if (pastaTemporaria) {
+      await fs
+        .rm(pastaTemporaria, {
+          recursive: true,
+          force: true,
+        })
+        .catch(() => {});
+    }
+  }
+});
 
 let pastaAtual;
 let janelaPrincipal = null;
@@ -134,6 +426,58 @@ function criarJanela() {
     janela.loadURL("http://localhost:5173");
   }
 }
+
+ipcMain.handle("pdf:salvar-editado", async (evento, dados, nome) => {
+  try {
+    const janela = BrowserWindow.fromWebContents(evento.sender);
+
+    if (
+      !janela ||
+      evento.sender !== janelaPrincipal?.webContents ||
+      !(dados instanceof Uint8Array) ||
+      !dados.length ||
+      typeof nome !== "string"
+    ) {
+      throw new Error("Dados inválidos.");
+    }
+
+    const pastaDestino = await obterPastaDestino();
+
+    const nomeBase = path.basename(nome).replace(/\.pdf$/i, "");
+
+    const destino = await dialog.showSaveDialog(janela, {
+      title: "Salvar PDF editado",
+      defaultPath: path.join(pastaDestino, `${nomeBase}-editado.pdf`),
+      filters: [
+        {
+          name: "Documento PDF",
+          extensions: ["pdf"],
+        },
+      ],
+    });
+
+    if (destino.canceled || !destino.filePath) {
+      return {
+        sucesso: false,
+        cancelado: true,
+      };
+    }
+
+    await fs.writeFile(destino.filePath, dados);
+
+    return {
+      sucesso: true,
+      caminho: destino.filePath,
+    };
+  } catch (erro) {
+    console.error("Erro ao salvar PDF:", erro);
+
+    return {
+      sucesso: false,
+      erro: "Não foi possível salvar o PDF.",
+    };
+  }
+});
 
 ipcMain.handle("ajustes:obter-pasta", async () => {
   return obterPastaDestino();
